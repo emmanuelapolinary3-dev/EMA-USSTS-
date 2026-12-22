@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { Layers, Settings, ArrowRight, CalendarRange } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
-import { resolveSchoolLogoSrc } from '../lib/imageUtils';
+import { NATIONAL_EMBLEM_URL, resolveSchoolLogoSrc } from '../lib/imageUtils';
 import {
   AppIconBadge,
   RouteIconBadge,
@@ -17,6 +17,7 @@ interface DashboardPageProps {
 export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
   const {
     t,
+    language,
     profile,
     classes,
     students,
@@ -124,63 +125,123 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
 
   return (
     <div className="space-y-6">
-      {/* Active School Term & Year Coloured HD Header */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-[#0284C7] via-[#0F4C5C] to-[#1E3A8A] rounded-2xl md:rounded-3xl p-5 sm:p-6 md:p-7 text-white shadow-[0_18px_42px_-16px_rgba(15,76,92,0.48),inset_0_1px_0_rgba(255,255,255,0.34)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-20 -right-14 w-64 h-64 rounded-full bg-[#38BDF8]/35 blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-24 left-12 w-72 h-72 rounded-full bg-[#6366F1]/28 blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-[48%] bg-gradient-to-b from-white/16 to-transparent"
-        />
+      {/* Active School Term & Year — Luminous Dual-Logo HD Showcase */}
+      <section className="p-[3.5px] rounded-[26px] md:rounded-[32px] bg-gradient-to-r from-[#16A34A] via-[#FACC15] to-[#0EA5E9] shadow-[0_22px_48px_-18px_rgba(14,165,233,0.34),0_12px_28px_-14px_rgba(22,163,74,0.28)]">
+        <div className="relative overflow-hidden rounded-[23px] md:rounded-[29px] bg-[radial-gradient(ellipse_at_10%_18%,rgba(22,163,74,0.16)_0%,transparent_48%),radial-gradient(ellipse_at_90%_16%,rgba(14,165,233,0.2)_0%,transparent_48%),radial-gradient(ellipse_at_50%_96%,rgba(250,204,21,0.2)_0%,transparent_54%),linear-gradient(135deg,#FFFFFF_0%,#F4FAFF_50%,#F1FBF5_100%)]">
+          {/* Subtle HD Glass Light Sheen */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[44%] bg-gradient-to-b from-white/75 via-white/25 to-transparent"
+          />
 
-        <div className="relative z-10 flex items-center gap-4 min-w-0">
-          <div className="p-1 rounded-2xl bg-white/95 shadow-[0_10px_24px_-6px_rgba(0,0,0,0.3)] ring-1 ring-white/60 shrink-0">
-            <img
-              src={logoSrc}
-              alt={displaySchoolName}
-              referrerPolicy="no-referrer"
-              className="w-12 h-12 sm:w-14 sm:h-14 md:w-16 md:h-16 rounded-xl object-cover bg-white"
-            />
-          </div>
-          <div className="min-w-0">
-            <div className="text-xs font-medium text-white/80">
-              {t.dashboard.welcome}{user?.displayName ? `, ${user.displayName.split(' ')[0]}` : ''}
+          <div className="relative z-10 px-5 py-5 sm:px-7 sm:py-6 md:px-9 md:py-7">
+            {/* Desktop/Tablet 3-Zone Layout | Mobile Stacked Dual-Logo Top Row */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 sm:gap-6 md:gap-8">
+              {/* Mobile Top Pair of Both Large Logos */}
+              <div className="flex sm:hidden items-center justify-center gap-6 w-full">
+                <div className="p-2 rounded-2xl bg-white border-2 border-[#16A34A]/35 shadow-[0_12px_24px_-8px_rgba(22,163,74,0.3),0_4px_10px_rgba(15,23,42,0.06)] shrink-0">
+                  <img
+                    src={NATIONAL_EMBLEM_URL}
+                    alt={language === 'SW' ? 'Nembo ya Taifa' : 'Tanzania National Emblem'}
+                    loading="eager"
+                    decoding="sync"
+                    className="w-[74px] h-[74px] object-contain"
+                  />
+                </div>
+                <div className="p-2 rounded-2xl bg-white border-2 border-[#0EA5E9]/35 shadow-[0_12px_24px_-8px_rgba(14,165,233,0.32),0_4px_10px_rgba(15,23,42,0.06)] shrink-0">
+                  <img
+                    src={logoSrc}
+                    alt={displaySchoolName}
+                    referrerPolicy="no-referrer"
+                    loading="eager"
+                    decoding="sync"
+                    className="w-[74px] h-[74px] rounded-xl object-contain bg-white"
+                  />
+                </div>
+              </div>
+
+              {/* Left: Large Bright National Emblem (sm+) */}
+              <div className="hidden sm:flex p-2 md:p-2.5 rounded-[20px] md:rounded-[24px] bg-white border-2 border-[#16A34A]/35 shadow-[0_16px_32px_-10px_rgba(22,163,74,0.3),0_4px_12px_rgba(15,23,42,0.06),inset_0_2px_0_rgba(255,255,255,0.95)] shrink-0 transition-transform duration-200 hover:scale-105">
+                <img
+                  src={NATIONAL_EMBLEM_URL}
+                  alt={language === 'SW' ? 'Nembo ya Taifa' : 'Tanzania National Emblem'}
+                  loading="eager"
+                  decoding="sync"
+                  className="w-[88px] h-[88px] md:w-[108px] md:h-[108px] object-contain"
+                />
+              </div>
+
+              {/* Center: Crisp Official School Display */}
+              <div className="flex-1 min-w-0 text-center">
+                <div className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.14em] text-[#15803D]">
+                  {language === 'SW' ? 'Ofisi ya Rais · TAMISEMI' : "President's Office · RALG"}
+                </div>
+                <h2 className="mt-1 text-xl sm:text-2xl md:text-[30px] font-extrabold text-[#0B2545] tracking-tight leading-tight">
+                  {displaySchoolName}
+                </h2>
+                <div className="mt-1.5 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-xs sm:text-sm text-[#334155]">
+                  <span className="font-medium">
+                    {t.dashboard.welcome}
+                    {user?.displayName ? `, ${user.displayName.split(' ')[0]}` : ''}
+                  </span>
+                  <span aria-hidden="true" className="text-[#94A3B8]">·</span>
+                  <span>{profile ? t.levels[profile.schoolLevel] : t.levels.O_LEVEL}</span>
+                  <span aria-hidden="true" className="text-[#94A3B8]">·</span>
+                  <span className="tabular-nums font-bold text-[#0284C7]">
+                    {profile?.academicYear || new Date().getFullYear()}
+                  </span>
+                  <span aria-hidden="true" className="text-[#94A3B8]">·</span>
+                  <span className="font-medium text-[#B45309]">
+                    {profile ? t.terms[profile.currentTerm] : t.terms.TERM_1}
+                  </span>
+                  {profile?.region && (
+                    <>
+                      <span aria-hidden="true" className="text-[#94A3B8]">·</span>
+                      <span>{profile.region}</span>
+                    </>
+                  )}
+                </div>
+
+                <div className="mt-4 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('settings')}
+                    className="inline-flex items-center justify-center gap-2 min-h-[40px] px-5 py-2 rounded-xl bg-gradient-to-r from-[#0EA5E9] to-[#0284C7] hover:from-[#0284C7] hover:to-[#0369A1] text-white text-xs sm:text-sm font-semibold shadow-[0_8px_20px_-6px_rgba(2,132,199,0.55),inset_0_1px_0_rgba(255,255,255,0.4)] transition-all whitespace-nowrap shrink-0 cursor-pointer active:scale-95"
+                  >
+                    <Settings className="w-4 h-4 text-white" />
+                    <span>{t.nav.settings}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Right: Large Bright School Logo (sm+) */}
+              <div className="hidden sm:flex p-2 md:p-2.5 rounded-[20px] md:rounded-[24px] bg-white border-2 border-[#0EA5E9]/35 shadow-[0_16px_32px_-10px_rgba(14,165,233,0.34),0_4px_12px_rgba(15,23,42,0.06),inset_0_2px_0_rgba(255,255,255,0.95)] shrink-0 transition-transform duration-200 hover:scale-105">
+                <img
+                  src={logoSrc}
+                  alt={displaySchoolName}
+                  referrerPolicy="no-referrer"
+                  loading="eager"
+                  decoding="sync"
+                  className="w-[88px] h-[88px] md:w-[108px] md:h-[108px] rounded-2xl object-contain bg-white"
+                />
+              </div>
             </div>
-            <h2 className="text-xl sm:text-2xl md:text-[26px] font-bold text-white truncate mt-0.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.2)]">
-              {displaySchoolName}
-            </h2>
-            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:text-sm text-white/85">
-              <span>{profile ? t.levels[profile.schoolLevel] : t.levels.O_LEVEL}</span>
-              <span aria-hidden="true">·</span>
-              <span className="tabular-nums font-semibold text-[#FDE68A]">
-                {profile?.academicYear || new Date().getFullYear()}
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>{profile ? t.terms[profile.currentTerm] : t.terms.TERM_1}</span>
-              {profile?.region && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span>{profile.region}</span>
-                </>
-              )}
-            </div>
           </div>
+
+          {/* Crisp Bottom Tanzania National Flag HD Accent Bar */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 1000 12"
+            preserveAspectRatio="none"
+            className="block w-full h-[6px]"
+          >
+            <rect x="0" y="0" width="290" height="12" fill="#1EB53A" />
+            <rect x="290" y="0" width="100" height="12" fill="#FCD116" />
+            <rect x="390" y="0" width="220" height="12" fill="#000000" />
+            <rect x="610" y="0" width="100" height="12" fill="#FCD116" />
+            <rect x="710" y="0" width="290" height="12" fill="#00A3DD" />
+          </svg>
         </div>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('settings')}
-          className="relative z-10 inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 rounded-xl border border-white/30 bg-white/18 hover:bg-white/28 backdrop-blur-md text-white text-sm font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-sm active:scale-95"
-        >
-          <Settings className="w-4 h-4 text-white" />
-          <span>{t.nav.settings}</span>
-        </button>
       </section>
 
       {/* Setup guidance banner when fresh */}
