@@ -314,13 +314,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
       {/* HD TV-News Broadcast Summary Ticker Card */}
       <section
         aria-label={language === 'SW' ? 'Muhtasari wa walimu na madarasa' : 'Teachers and classes summary ticker'}
-        className="ema-ticker-bar no-print p-[2px] rounded-2xl bg-gradient-to-r from-[#EF4444] via-[#FACC15] to-[#0EA5E9] shadow-[0_14px_30px_-14px_rgba(11,31,58,0.52)]"
+        className="ema-ticker-bar no-print p-[2.5px] rounded-2xl bg-gradient-to-r from-[#EF4444] via-[#FACC15] to-[#0EA5E9] shadow-[0_16px_34px_-14px_rgba(11,31,58,0.52)]"
       >
-        <div className="relative flex items-stretch overflow-hidden rounded-[14px] bg-gradient-to-r from-[#07162C] via-[#0E2747] to-[#07162C]">
+        <div className="relative flex items-stretch overflow-hidden rounded-[13.5px] bg-gradient-to-r from-[#07162C] via-[#0E2747] to-[#07162C]">
           {/* Left TV Broadcast Label */}
-          <div className="relative z-10 flex items-center gap-2 px-3.5 sm:px-5 py-2.5 sm:py-3 bg-gradient-to-r from-[#DC2626] via-[#E11D48] to-[#BE123C] text-white shrink-0 shadow-[4px_0_16px_rgba(0,0,0,0.38)]">
-            <Tv className="w-4 h-4 shrink-0 drop-shadow-[0_1px_1px_rgba(0,0,0,0.3)]" />
-            <span className="text-[11px] sm:text-xs font-extrabold uppercase tracking-[0.12em] whitespace-nowrap">
+          <div className="relative z-10 flex items-center gap-2.5 px-4 sm:px-6 py-3.5 sm:py-4 bg-gradient-to-r from-[#DC2626] via-[#E11D48] to-[#BE123C] text-white shrink-0 shadow-[4px_0_16px_rgba(0,0,0,0.38)]">
+            <Tv className="w-5 h-5 sm:w-[22px] sm:h-[22px] shrink-0 drop-shadow-[0_1px_1px_rgba(0,0,0,0.3)]" />
+            <span className="text-xs sm:text-sm md:text-[15px] font-extrabold uppercase tracking-[0.12em] whitespace-nowrap">
               {language === 'SW' ? 'MUHTASARI' : 'SUMMARY'}
             </span>
           </div>
@@ -330,14 +330,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
             {/* Soft HD edge fades */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-0 w-6 bg-gradient-to-r from-[#07162C] to-transparent z-10"
+              className="pointer-events-none absolute inset-y-0 left-0 w-7 bg-gradient-to-r from-[#07162C] to-transparent z-10"
             />
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-[#07162C] to-transparent z-10"
+              className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[#07162C] to-transparent z-10"
             />
 
-            <div className="ema-ticker-track py-2.5 sm:py-3">
+            <div className="ema-ticker-track py-3.5 sm:py-4">
               {[0, 1].map((dupIdx) => (
                 <div
                   key={dupIdx}
@@ -347,9 +347,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
                   {tickerSegments.map((seg) => (
                     <span
                       key={`${dupIdx}-${seg.key}`}
-                      className="inline-flex items-center gap-2 px-4 sm:px-5 text-xs sm:text-[13.5px] font-semibold tracking-wide whitespace-nowrap"
+                      className="inline-flex items-center gap-2.5 px-5 sm:px-7 text-sm sm:text-base md:text-[17px] font-semibold tracking-wide whitespace-nowrap"
                     >
-                      <span aria-hidden="true" className={`text-[10px] ${seg.dotClass}`}>
+                      <span aria-hidden="true" className={`text-xs ${seg.dotClass}`}>
                         ◆
                       </span>
                       <span className={`font-extrabold ${seg.colorClass}`}>{seg.label}:</span>
