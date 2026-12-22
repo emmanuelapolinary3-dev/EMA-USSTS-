@@ -167,6 +167,36 @@
   transform: translateY(0px) scale(0.98);
 }
 
+/* HD TV-News Broadcast Summary Ticker */
+@keyframes ema-ticker-scroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.ema-ticker-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: ema-ticker-scroll 34s linear infinite;
+}
+
+.ema-ticker-viewport:hover .ema-ticker-track,
+.ema-ticker-viewport:focus-within .ema-ticker-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ema-ticker-track {
+    animation: none;
+    flex-wrap: wrap;
+    width: auto;
+  }
+}
+
 /* Crisp HD multi-radial coloured backdrops reset to pure white on print */
 @media print {
   .hd-page-canvas {
@@ -174,7 +204,8 @@
     background-image: none !important;
   }
 
-  .hd-page-banner {
+  .hd-page-banner,
+  .ema-ticker-bar {
     display: none !important;
   }
 }

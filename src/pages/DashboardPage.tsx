@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Layers, Settings, ArrowRight, CalendarRange } from 'lucide-react';
+import { Layers, Settings, ArrowRight, CalendarRange, Tv } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { NATIONAL_EMBLEM_URL, resolveSchoolLogoSrc } from '../lib/imageUtils';
 import {
@@ -48,6 +48,73 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
     const onDuty = teachers.filter((tr) => tr.role === 'TEACHER_ON_DUTY');
     return { boys, girls, permanent, contract, onDuty };
   }, [students, teachers]);
+
+  const tickerSegments = useMemo(() => {
+    const classCounts = new Map<string, { total: number; boys: number; girls: number }>();
+    for (const s of students) {
+      const current = classCounts.get(s.classId) || { total: 0, boys: 0, girls: 0 };
+      current.total += 1;
+      if (s.gender === 'M') current.boys += 1;
+      else if (s.gender === 'F') current.girls += 1;
+      classCounts.set(s.classId, current);
+    }
+
+    const palette = [
+      { label: 'text-[#4ADE80]', value: 'text-white', dot: 'text-[#4ADE80]' },
+      { label: 'text-[#FDE047]', value: 'text-white', dot: 'text-[#FDE047]' },
+      { label: 'text-[#38BDF8]', value: 'text-white', dot: 'text-[#38BDF8]' },
+      { label: 'text-[#F472B6]', value: 'text-white', dot: 'text-[#F472B6]' },
+      { label: 'text-[#C4B5FD]', value: 'text-white', dot: 'text-[#C4B5FD]' },
+      { label: 'text-[#FB923C]', value: 'text-white', dot: 'text-[#FB923C]' },
+    ];
+
+    const items: Array<{ key: string; label: string; detail: string; colorClass: string; dotClass: string }> = [
+      {
+        key: 'teachers-total',
+        label: language === 'SW' ? 'WALIMU WOTE' : 'TOTAL TEACHERS',
+        detail: `${teachers.length} (${language === 'SW' ? 'Kudumu' : 'Perm'}: ${stats.permanent} · ${language === 'SW' ? 'Mkataba' : 'Contr'}: ${stats.contract})`,
+        colorClass: 'text-[#38BDF8]',
+        dotClass: 'text-[#FACC15]',
+      },
+      {
+        key: 'teachers-duty',
+        label: language === 'SW' ? 'WALIMU WA ZAMU' : 'ON DUTY',
+        detail: `${stats.onDuty.length}`,
+        colorClass: 'text-[#FB7185]',
+        dotClass: 'text-[#FACC15]',
+      },
+      {
+        key: 'students-total',
+        label: language === 'SW' ? 'WANAFUNZI WOTE' : 'TOTAL STUDENTS',
+        detail: `${students.length} (M: ${stats.boys} · F: ${stats.girls})`,
+        colorClass: 'text-[#4ADE80]',
+        dotClass: 'text-[#FACC15]',
+      },
+    ];
+
+    const sortedClasses = [...classes].sort((a, b) => a.name.localeCompare(b.name));
+    sortedClasses.forEach((cls, idx) => {
+      const c = classCounts.get(cls.id) || { total: 0, boys: 0, girls: 0 };
+      const tone = palette[idx % palette.length];
+      items.push({
+        key: `cls-${cls.id}`,
+        label: cls.stream ? `${cls.name} ${cls.stream}`.toUpperCase() : cls.name.toUpperCase(),
+        detail: `${c.total} (M: ${c.boys} · F: ${c.girls})`,
+        colorClass: tone.label,
+        dotClass: tone.dot,
+      });
+    });
+
+    items.push({
+      key: 'subjects-total',
+      label: language === 'SW' ? 'MASOMO' : 'SUBJECTS',
+      detail: `${subjects.length}`,
+      colorClass: 'text-[#FDE047]',
+      dotClass: 'text-[#38BDF8]',
+    });
+
+    return items;
+  }, [classes, students, teachers.length, subjects.length, stats, language]);
 
   const logoSrc = resolveSchoolLogoSrc(profile?.schoolLogoBase64);
   const displaySchoolName = profile?.schoolName || t.dashboard.defaultSchoolName;
@@ -241,6 +308,60 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
             <rect x="610" y="0" width="100" height="12" fill="#FCD116" />
             <rect x="710" y="0" width="290" height="12" fill="#00A3DD" />
           </svg>
+        </div>
+      </section>
+
+      {/* HD TV-News Broadcast Summary Ticker Card */}
+      <section
+        aria-label={language === 'SW' ? 'Muhtasari wa walimu na madarasa' : 'Teachers and classes summary ticker'}
+        className="ema-ticker-bar no-print p-[2px] rounded-2xl bg-gradient-to-r from-[#EF4444] via-[#FACC15] to-[#0EA5E9] shadow-[0_14px_30px_-14px_rgba(11,31,58,0.52)]"
+      >
+        <div className="relative flex items-stretch overflow-hidden rounded-[14px] bg-gradient-to-r from-[#07162C] via-[#0E2747] to-[#07162C]">
+          {/* Left TV Broadcast Label */}
+          <div className="relative z-10 flex items-center gap-2 px-3.5 sm:px-5 py-2.5 sm:py-3 bg-gradient-to-r from-[#DC2626] via-[#E11D48] to-[#BE123C] text-white shrink-0 shadow-[4px_0_16px_rgba(0,0,0,0.38)]">
+            <Tv className="w-4 h-4 shrink-0 drop-shadow-[0_1px_1px_rgba(0,0,0,0.3)]" />
+            <span className="text-[11px] sm:text-xs font-extrabold uppercase tracking-[0.12em] whitespace-nowrap">
+              {language === 'SW' ? 'MUHTASARI' : 'SUMMARY'}
+            </span>
+          </div>
+
+          {/* Smooth Infinite Scrolling Coloured News Crawl */}
+          <div className="ema-ticker-viewport relative flex-1 min-w-0 overflow-hidden flex items-center">
+            {/* Soft HD edge fades */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-0 w-6 bg-gradient-to-r from-[#07162C] to-transparent z-10"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-[#07162C] to-transparent z-10"
+            />
+
+            <div className="ema-ticker-track py-2.5 sm:py-3">
+              {[0, 1].map((dupIdx) => (
+                <div
+                  key={dupIdx}
+                  aria-hidden={dupIdx === 1}
+                  className="flex items-center shrink-0"
+                >
+                  {tickerSegments.map((seg) => (
+                    <span
+                      key={`${dupIdx}-${seg.key}`}
+                      className="inline-flex items-center gap-2 px-4 sm:px-5 text-xs sm:text-[13.5px] font-semibold tracking-wide whitespace-nowrap"
+                    >
+                      <span aria-hidden="true" className={`text-[10px] ${seg.dotClass}`}>
+                        ◆
+                      </span>
+                      <span className={`font-extrabold ${seg.colorClass}`}>{seg.label}:</span>
+                      <span className="font-mono tabular-nums font-bold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.4)]">
+                        {seg.detail}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </section>
 
