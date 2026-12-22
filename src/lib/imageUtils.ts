@@ -1,7 +1,8 @@
+import nationalEmblemImg from '../assets/tanzania-coat-of-arms.png';
 import { FIELD_LIMITS } from '../types/models';
 
 export const APP_EMBLEM_URL = '/src/assets/images/ema_app_emblem_1797864492421.jpg';
-export const NATIONAL_EMBLEM_URL = '/tanzania-coat-of-arms.png';
+export const NATIONAL_EMBLEM_URL = nationalEmblemImg;
 
 /**
  * Resolves a stored school logo value into a valid img src.

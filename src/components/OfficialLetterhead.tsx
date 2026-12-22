@@ -83,17 +83,19 @@ export const OfficialLetterhead: React.FC<OfficialLetterheadProps> = ({
         </div>
       </div>
 
-      {/* Tanzania National Flag Color Divider Bar (Green · Gold · Black · Gold · Blue) */}
-      <div
+      {/* Tanzania National Flag Color Divider Bar (Inline SVG so colors ALWAYS print in PDFs) */}
+      <svg
         aria-hidden="true"
-        className="flex h-[5px] w-full rounded-full overflow-hidden [print-color-adjust:exact] [-webkit-print-color-adjust:exact]"
+        viewBox="0 0 1000 12"
+        preserveAspectRatio="none"
+        className="block w-full h-[6px] rounded-full overflow-hidden"
       >
-        <div className="flex-1 bg-[#1EB53A]" />
-        <div className="w-[10%] bg-[#FCD116]" />
-        <div className="w-[22%] bg-[#000000]" />
-        <div className="w-[10%] bg-[#FCD116]" />
-        <div className="flex-1 bg-[#00A3DD]" />
-      </div>
+        <rect x="0" y="0" width="290" height="12" fill="#1EB53A" />
+        <rect x="290" y="0" width="100" height="12" fill="#FCD116" />
+        <rect x="390" y="0" width="220" height="12" fill="#000000" />
+        <rect x="610" y="0" width="100" height="12" fill="#FCD116" />
+        <rect x="710" y="0" width="290" height="12" fill="#00A3DD" />
+      </svg>
     </div>
   );
 };

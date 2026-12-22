@@ -7,6 +7,7 @@ import {
   UserCheck,
   CalendarRange,
   UserMinus,
+  Printer,
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import {
@@ -25,9 +26,10 @@ import {
 } from '../types/models';
 import { Modal } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { PrintHeader } from '../components/PrintHeader';
 
 export const TeachersPage: React.FC = () => {
-  const { user, classes, teachers, t, notify } = useApp();
+  const { user, profile, language, classes, teachers, t, notify } = useApp();
 
   const [tab, setTab] = useState<'directory' | 'duty'>('directory');
   const [search, setSearch] = useState('');
@@ -55,9 +57,10 @@ export const TeachersPage: React.FC = () => {
   const [pickerEndDate, setPickerEndDate] = useState('');
   const [assigningDuty, setAssigningDuty] = useState(false);
 
-  // Confirm dialogs
+  // Confirm dialogs & PDF Preview
   const [deleteTarget, setDeleteTarget] = useState<Teacher | null>(null);
   const [removeDutyTarget, setRemoveDutyTarget] = useState<Teacher | null>(null);
+  const [pdfPreviewMode, setPdfPreviewMode] = useState<'duty' | 'directory' | null>(null);
   const [busy, setBusy] = useState(false);
 
   const isOnDuty = (tr: Teacher) => tr.role === 'TEACHER_ON_DUTY';
@@ -242,8 +245,156 @@ export const TeachersPage: React.FC = () => {
     );
   };
 
+  const schoolNameUpper = (profile?.schoolName || t.dashboard.defaultSchoolName).toUpperCase();
+  const todayDisplay = new Date().toISOString().slice(0, 10);
+
+  const renderPdfSheet = (mode: 'duty' | 'directory') => {
+    const isDuty = mode === 'duty';
+    const rows = isDuty ? dutyRosterTeachers : filteredDirectory;
+    const title = isDuty
+      ? language === 'SW'
+        ? 'ORODHA YA WALIMU WA ZAMU'
+        : 'TEACHERS ON DUTY ROSTER'
+      : language === 'SW'
+        ? 'ORODHA YA WALIMU'
+        : 'TEACHERS STAFF DIRECTORY';
+    const metaLine = `${language === 'SW' ? 'Tarehe' : 'Date'}: ${todayDisplay} · ${
+      language === 'SW' ? 'Jumla' : 'Total'
+    }: ${rows.length}`;
+
+    return (
+      <article className="bg-white text-[#142024] font-sans p-6 sm:p-8 print:p-4 max-w-[820px] mx-auto print:max-w-none">
+        <PrintHeader title={title} metaLine={metaLine} />
+
+        {rows.length === 0 ? (
+          <p className="text-sm text-center text-[#526369] py-8">
+            {isDuty ? t.teachers.dutyEmptyTitle : t.teachers.emptyTitle}
+          </p>
+        ) : isDuty ? (
+          <table className="print-table w-full text-left border-collapse text-xs sm:text-[12.5px]">
+            <thead>
+              <tr className="bg-[#E7EFF1]">
+                <th className="py-2 px-2.5 border border-[#B0BEC5] w-10 text-center">#</th>
+                <th className="py-2 px-2.5 border border-[#B0BEC5] w-20">{t.teachers.shortCode}</th>
+                <th className="py-2 px-2.5 border border-[#B0BEC5]">{t.teachers.fullName}</th>
+                <th className="py-2 px-2.5 border border-[#B0BEC5]">{t.teachers.phone}</th>
+                <th className="py-2 px-2.5 border border-[#B0BEC5] whitespace-nowrap">
+                  {t.teachers.dutyStartDate}
+                </th>
+                <th className="py-2 px-2.5 border border-[#B0BEC5] whitespace-nowrap">
+                  {t.teachers.dutyEndDate}
+                </th>
+                <th className="py-2 px-2.5 border border-[#B0BEC5] w-28">
+                  {language === 'SW' ? 'Sahihi' : 'Signature'}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((tr, idx) => (
+                <tr key={tr.id} className="print-avoid-break">
+                  <td className="py-2.5 px-2.5 border border-[#B0BEC5] text-center tabular-nums">
+                    {idx + 1}
+                  </td>
+                  <td className="py-2.5 px-2.5 border border-[#B0BEC5] font-mono font-semibold text-[#0F4C5C]">
+                    {tr.shortCode}
+                  </td>
+                  <td className="py-2.5 px-2.5 border border-[#B0BEC5] font-medium">{tr.fullName}</td>
+                  <td className="py-2.5 px-2.5 border border-[#B0BEC5] font-mono tabular-nums">
+                    {tr.phone || '—'}
+                  </td>
+                  <td className="py-2.5 px-2.5 border border-[#B0BEC5] font-mono tabular-nums whitespace-nowrap">
+                    {tr.dutyStartDate || '—'}
+                  </td>
+                  <td className="py-2.5 px-2.5 border border-[#B0BEC5] font-mono tabular-nums whitespace-nowrap">
+                    {tr.dutyEndDate || '—'}
+                  </td>
+                  <td className="py-2.5 px-2.5 border border-[#B0BEC5]" />
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <table className="print-table w-full text-left border-collapse text-xs sm:text-[12px]">
+            <thead>
+              <tr className="bg-[#E7EFF1]">
+                <th className="py-2 px-2 border border-[#B0BEC5] w-9 text-center">#</th>
+                <th className="py-2 px-2 border border-[#B0BEC5] w-16">{t.teachers.shortCode}</th>
+                <th className="py-2 px-2 border border-[#B0BEC5]">{t.teachers.fullName}</th>
+                <th className="py-2 px-2 border border-[#B0BEC5]">{t.teachers.role}</th>
+                <th className="py-2 px-2 border border-[#B0BEC5]">{t.teachers.employmentType}</th>
+                <th className="py-2 px-2 border border-[#B0BEC5]">{t.common.classLabel}</th>
+                <th className="py-2 px-2 border border-[#B0BEC5]">{t.teachers.phone}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((tr, idx) => (
+                <tr key={tr.id} className="print-avoid-break">
+                  <td className="py-2 px-2 border border-[#B0BEC5] text-center tabular-nums">
+                    {idx + 1}
+                  </td>
+                  <td className="py-2 px-2 border border-[#B0BEC5] font-mono font-semibold text-[#0F4C5C]">
+                    {tr.shortCode}
+                  </td>
+                  <td className="py-2 px-2 border border-[#B0BEC5] font-medium">{tr.fullName}</td>
+                  <td className="py-2 px-2 border border-[#B0BEC5]">
+                    {tr.role ? t.roles[tr.role] : '—'}
+                  </td>
+                  <td className="py-2 px-2 border border-[#B0BEC5]">
+                    {tr.employmentType ? t.employmentTypes[tr.employmentType] : '—'}
+                  </td>
+                  <td className="py-2 px-2 border border-[#B0BEC5]">
+                    {tr.assignedClassName || '—'}
+                  </td>
+                  <td className="py-2 px-2 border border-[#B0BEC5] font-mono tabular-nums">
+                    {tr.phone || '—'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+
+        {/* Dual Dotted Signature Footer */}
+        <div className="grid grid-cols-2 gap-8 sm:gap-12 mt-12 text-xs sm:text-[13px] print-avoid-break">
+          <div>
+            <div className="font-bold text-[#111827]">
+              {language === 'SW' ? 'Imeandaliwa na:' : 'Prepared by:'}
+            </div>
+            <div className="mt-12 w-full max-w-[210px] border-b border-dotted border-[#142024]" />
+            <div className="mt-1.5 font-bold uppercase text-[#111827]">
+              {language === 'SW' ? 'MWALIMU WA TAALUMA' : 'ACADEMIC MASTER'}
+            </div>
+            <div className="text-[11px] uppercase text-[#475569]">{schoolNameUpper}</div>
+          </div>
+          <div>
+            <div className="font-bold text-[#111827]">
+              {language === 'SW' ? 'Imeidhinishwa na:' : 'Approved by:'}
+            </div>
+            <div className="mt-12 w-full max-w-[210px] border-b border-dotted border-[#142024]" />
+            <div className="mt-1.5 font-bold uppercase text-[#111827]">
+              {language === 'SW' ? 'MKUU WA SHULE' : 'HEAD OF SCHOOL'}
+            </div>
+            <div className="text-[11px] uppercase text-[#475569]">{schoolNameUpper}</div>
+          </div>
+        </div>
+
+        {/* Clean Bottom Footer */}
+        <div className="mt-10 pt-3 border-t border-[#CBD5E1] text-[10px] text-[#64748B] tracking-wide print-avoid-break">
+          {isDuty
+            ? language === 'SW'
+              ? 'EMA (USSTS) • ORODHA YA WALIMU WA ZAMU • 1/1'
+              : 'EMA (USSTS) • TEACHERS ON DUTY ROSTER • 1/1'
+            : language === 'SW'
+              ? 'EMA (USSTS) • ORODHA YA WALIMU • 1/1'
+              : 'EMA (USSTS) • TEACHERS STAFF DIRECTORY • 1/1'}
+        </div>
+      </article>
+    );
+  };
+
   return (
     <div className="space-y-5">
+      <div className="no-print space-y-5">
       {/* Top Header + Tabs */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div
@@ -279,6 +430,22 @@ export const TeachersPage: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setPdfPreviewMode(tab === 'duty' ? 'duty' : 'directory')}
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-lg border border-[#0F4C5C] bg-white text-[#0F4C5C] text-xs sm:text-sm font-semibold hover:bg-[#CBE7F0]/45 cursor-pointer"
+          >
+            <Printer className="w-4 h-4" />
+            <span>
+              {tab === 'duty'
+                ? language === 'SW'
+                  ? 'PDF ya Roster'
+                  : 'Roster PDF'
+                : language === 'SW'
+                  ? 'Pakua PDF'
+                  : 'Download PDF'}
+            </span>
+          </button>
           <button
             type="button"
             onClick={openDutyPicker}
@@ -423,14 +590,24 @@ export const TeachersPage: React.FC = () => {
               <h2 className="text-base font-semibold text-[#142024]">{t.teachers.dutyTitle}</h2>
               <p className="text-xs text-[#526369] mt-0.5">{t.teachers.dutySubtitle}</p>
             </div>
-            <button
-              type="button"
-              onClick={openDutyPicker}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3.5 rounded-lg bg-[#B87014] text-white text-xs font-semibold hover:bg-[#965A0E] cursor-pointer self-start sm:self-auto"
-            >
-              <Plus className="w-4 h-4" />
-              <span>{t.teachers.addToDuty}</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+              <button
+                type="button"
+                onClick={() => setPdfPreviewMode('duty')}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3.5 rounded-lg border border-[#0F4C5C] bg-white text-[#0F4C5C] text-xs font-semibold hover:bg-[#CBE7F0]/45 cursor-pointer"
+              >
+                <Printer className="w-4 h-4" />
+                <span>{language === 'SW' ? 'Pakua PDF ya Roster' : 'Download Roster PDF'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={openDutyPicker}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3.5 rounded-lg bg-[#B87014] text-white text-xs font-semibold hover:bg-[#965A0E] cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>{t.teachers.addToDuty}</span>
+              </button>
+            </div>
           </div>
 
           {dutyRosterTeachers.length === 0 ? (
@@ -770,6 +947,53 @@ export const TeachersPage: React.FC = () => {
         confirmLabel={t.common.delete}
         loading={busy}
       />
+      </div>
+
+      {/* PDF Preview Modal (screen only; print uses .print-only below) */}
+      <Modal
+        open={!!pdfPreviewMode}
+        onClose={() => setPdfPreviewMode(null)}
+        title={
+          pdfPreviewMode === 'duty'
+            ? language === 'SW'
+              ? 'Hakiki PDF — Orodha ya Walimu wa Zamu'
+              : 'PDF Preview — Teachers on Duty Roster'
+            : language === 'SW'
+              ? 'Hakiki PDF — Orodha ya Walimu'
+              : 'PDF Preview — Teachers Directory'
+        }
+        size="xl"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setPdfPreviewMode(null)}
+              className="min-h-[40px] px-4 rounded-lg border border-[#C7D4D8] bg-white text-sm font-medium cursor-pointer"
+            >
+              {t.common.close}
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-2 min-h-[40px] px-5 rounded-lg bg-[#0F4C5C] text-white text-sm font-semibold hover:bg-[#0B3A46] cursor-pointer"
+            >
+              <Printer className="w-4 h-4" />
+              <span>{language === 'SW' ? 'Pakua / Chapisha PDF' : 'Save / Print PDF'}</span>
+            </button>
+          </>
+        }
+      >
+        {pdfPreviewMode && (
+          <div className="border border-[#C7D4D8] rounded-lg overflow-hidden bg-white">
+            {renderPdfSheet(pdfPreviewMode)}
+          </div>
+        )}
+      </Modal>
+
+      {/* Pure White Printable A4 Output */}
+      <div className="print-only print-sheet">
+        {renderPdfSheet(pdfPreviewMode || (tab === 'duty' ? 'duty' : 'directory'))}
+      </div>
     </div>
   );
 };
