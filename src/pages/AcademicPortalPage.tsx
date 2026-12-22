@@ -4,6 +4,7 @@ import { useApp } from '../contexts/AppContext';
 import { PHASE_C_TRANSLATIONS } from '../i18n/phaseCTranslations';
 import { formatTzs } from '../lib/budgetUtils';
 import { RouteIconBadge, ROUTE_ICON_MAP } from '../components/AppIconBadge';
+import { AnnouncementManagerCard } from '../components/AnnouncementManagerCard';
 import type { AppRoute } from '../types/models';
 
 interface AcademicPortalPageProps {
@@ -85,6 +86,9 @@ export const AcademicPortalPage: React.FC<AcademicPortalPageProps> = ({ onNaviga
           </button>
         </div>
       </section>
+
+      {/* HD School Announcement Manager (Displayed on Dashboard) */}
+      <AnnouncementManagerCard />
 
       {/* KPIs */}
       <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 md:gap-4">

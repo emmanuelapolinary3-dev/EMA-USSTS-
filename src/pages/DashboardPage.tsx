@@ -8,6 +8,7 @@ import {
   EXTRA_ICON_GRADIENTS,
   ROUTE_ICON_MAP,
 } from '../components/AppIconBadge';
+import { AnnouncementDisplayCard } from '../components/AnnouncementDisplayCard';
 import type { AppRoute } from '../types/models';
 
 interface DashboardPageProps {
@@ -364,6 +365,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
           </div>
         </div>
       </section>
+
+      {/* HD Announcement Poster Display Card (Managed from Academic Portal) */}
+      <AnnouncementDisplayCard onNavigate={onNavigate} />
 
       {/* Setup guidance banner when fresh */}
       {needsSetup && (
