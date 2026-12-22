@@ -1,0 +1,83 @@
+import React from 'react';
+import { useApp } from '../contexts/AppContext';
+import { NATIONAL_EMBLEM_URL, resolveSchoolLogoSrc } from '../lib/imageUtils';
+
+interface OfficialLetterheadProps {
+  /** Optional 4th line override (defaults to OFFICE OF THE HEAD OF SCHOOL / OFISI YA MKUU WA SHULE). */
+  officeLine?: string;
+  /** Optional extra line below the office line (e.g. subtitle for reports). */
+  subtitle?: string;
+  /** Extra classes on outer container. */
+  className?: string;
+}
+
+/**
+ * Official Tanzanian PO-RALG dual-logo letterhead matching the printed government template:
+ * - Left: Boxed Tanzania National Emblem (Coat of Arms)
+ * - Center: President's Office / RALG / School Name / Office of the Head of School
+ * - Right: Boxed School Logo (custom Base64 logo or fallback emblem)
+ * - Bottom: Thick solid deep teal (#0F4C5C) rule
+ */
+export const OfficialLetterhead: React.FC<OfficialLetterheadProps> = ({
+  officeLine,
+  subtitle,
+  className = '',
+}) => {
+  const { profile, t, language } = useApp();
+  const logoSrc = resolveSchoolLogoSrc(profile?.schoolLogoBase64);
+  const schoolNameUpper = (profile?.schoolName || t.dashboard.defaultSchoolName).toUpperCase();
+
+  const line1 = language === 'SW' ? 'OFISI YA RAIS' : "PRESIDENT'S OFFICE";
+  const line2 =
+    language === 'SW'
+      ? 'TAWALA ZA MIKOA NA SERIKALI ZA MITAA'
+      : 'REGIONAL ADMINISTRATION AND LOCAL GOVERNMENT';
+  const line4 =
+    officeLine ||
+    (language === 'SW' ? 'OFISI YA MKUU WA SHULE' : 'OFFICE OF THE HEAD OF SCHOOL');
+  const nationalAlt = language === 'SW' ? 'Nembo ya Taifa' : 'Tanzania National Emblem';
+
+  return (
+    <div className={`border-b-[2.5px] border-[#0F4C5C] pb-3.5 mb-5 print-avoid-break ${className}`}>
+      <div className="flex items-center justify-between gap-3 sm:gap-4">
+        {/* Left: Boxed Tanzania National Emblem */}
+        <div className="w-[62px] h-[62px] sm:w-[74px] sm:h-[74px] border border-[#CBD5E1] rounded-md bg-white p-1 flex items-center justify-center shrink-0">
+          <img
+            src={NATIONAL_EMBLEM_URL}
+            alt={nationalAlt}
+            className="w-full h-full object-contain"
+          />
+        </div>
+
+        {/* Center: Official 4-Line PO-RALG & School Heading */}
+        <div className="flex-1 min-w-0 text-center px-1 sm:px-2 font-sans">
+          <div className="text-[10px] sm:text-[11px] font-semibold text-[#142024] uppercase tracking-wide leading-snug">
+            {line1}
+          </div>
+          <div className="text-[10px] sm:text-[11px] font-semibold text-[#142024] uppercase tracking-wide leading-snug">
+            {line2}
+          </div>
+          <div className="text-[15px] sm:text-[20px] font-extrabold text-[#111827] uppercase tracking-tight leading-tight mt-0.5">
+            {schoolNameUpper}
+          </div>
+          <div className="text-[10px] sm:text-[11px] font-medium text-[#334155] uppercase tracking-wide leading-snug mt-0.5">
+            {line4}
+          </div>
+          {subtitle && (
+            <div className="text-[11px] font-medium text-[#0F4C5C] mt-0.5">{subtitle}</div>
+          )}
+        </div>
+
+        {/* Right: Boxed School Logo */}
+        <div className="w-[62px] h-[62px] sm:w-[74px] sm:h-[74px] border border-[#CBD5E1] rounded-md bg-white p-1 flex items-center justify-center shrink-0">
+          <img
+            src={logoSrc}
+            alt={schoolNameUpper}
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-contain"
+          />
+        </div>
+      </div>
+    </div>
+  );
+};

@@ -34,7 +34,7 @@ import {
   resolveRelevantBudget,
   resolveSinglePersonEntitlement,
 } from '../lib/budgetUtils';
-import { resolveSchoolLogoSrc } from '../lib/imageUtils';
+import { NATIONAL_EMBLEM_URL, resolveSchoolLogoSrc } from '../lib/imageUtils';
 import {
   FIELD_LIMITS,
   TEACHER_ROLE_CODES,
@@ -44,6 +44,19 @@ import {
 } from '../types/models';
 import { Modal } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { OfficialLetterhead } from '../components/OfficialLetterhead';
+
+function formatTzsExact(amount: number): string {
+  const safe = Number.isFinite(amount) ? Math.max(0, amount) : 0;
+  return `TZS ${safe.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+function parseDutyLines(raw: string): string[] {
+  return (raw || '')
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*(?:\d+[.)]|[-•*])\s*/, '').trim())
+    .filter(Boolean);
+}
 
 export const DutyLettersPage: React.FC = () => {
   const { user, profile, language, teachers, examBudgets, dutyLetters, t, notify } = useApp();
@@ -57,6 +70,39 @@ export const DutyLettersPage: React.FC = () => {
   // Collapsible Payment Setting per Role card
   const [settingsOpen, setSettingsOpen] = useState(true);
   const [savingSettings, setSavingSettings] = useState(false);
+
+  // School address lines for letterhead (stored locally; no Firestore schema changes)
+  const [poBox, setPoBox] = useState(() => {
+    try {
+      return localStorage.getItem('ema_letter_po_box') || 'P.O. BOX 211';
+    } catch {
+      return 'P.O. BOX 211';
+    }
+  });
+  const [location, setLocation] = useState(() => {
+    try {
+      return localStorage.getItem('ema_letter_location') || '';
+    } catch {
+      return '';
+    }
+  });
+
+  const handlePoBoxChange = (val: string) => {
+    setPoBox(val);
+    try {
+      localStorage.setItem('ema_letter_po_box', val);
+    } catch {
+      // ignore storage errors
+    }
+  };
+  const handleLocationChange = (val: string) => {
+    setLocation(val);
+    try {
+      localStorage.setItem('ema_letter_location', val);
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   // Create / Edit modal
   const [modalOpen, setModalOpen] = useState(false);
@@ -271,11 +317,16 @@ export const DutyLettersPage: React.FC = () => {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
-  const logoSrc = resolveSchoolLogoSrc(profile?.schoolLogoBase64);
   const schoolNameUpper = (profile?.schoolName || t.dashboard.defaultSchoolName).toUpperCase();
+  const effectiveLocationUpper = (location.trim() || profile?.region || 'TANZANIA').toUpperCase();
+  const rawPoBoxUpper = (poBox.trim() || 'P.O. BOX 211').toUpperCase();
+  const poBoxDisplay =
+    language === 'SW'
+      ? rawPoBoxUpper.replace(/^P\.O\.\s*BOX/i, 'S.L.P.')
+      : rawPoBoxUpper;
 
   /**
-   * Renders the pure white formal A4 Duty Letter strictly in the active app language.
+   * Renders the pure white formal A4 Duty Letter matching the official PO-RALG PDF template 1:1.
    * CRITICAL RULES:
    * - Never includes a budget table or breakdown.
    * - When role switch is ON (Paid), renders ONLY a prose payment statement for the single person's entitlement.
@@ -288,134 +339,171 @@ export const DutyLettersPage: React.FC = () => {
       ? resolveSinglePersonEntitlement(letter.role, relevantBudget, letter.teacherId, letter.teacherName)
       : null;
     const roleLabel = t.roles[letter.role];
+    const teacherNameUpper = letter.teacherName.trim().toUpperCase();
     const showSecurityDirective = isExamSecurityRole(letter.role);
-    const localizedDate = formatLocalizedDate(letter.effectiveDate, language);
-    const signerTitleDisplay =
-      letter.signedByTitle?.trim() || pt.defaultSignedByTitle;
+    const dateDisplay = letter.effectiveDate || new Date().toISOString().slice(0, 10);
+    const periodDisplay =
+      letter.termOrPeriod?.trim() ||
+      (language === 'SW' ? 'kipindi kilichoainishwa' : 'the assigned period');
+    const signerTitleDisplay = (letter.signedByTitle?.trim() || pt.defaultSignedByTitle).toUpperCase();
+    const dutyLines = parseDutyLines(letter.dutiesText);
+
+    const officeTitle =
+      language === 'SW' ? 'OFISI YA MKUU WA SHULE' : 'OFFICE OF THE HEAD OF SCHOOL';
+    const subjectLine =
+      language === 'SW'
+        ? `YAH: BARUA RASMI YA UTEUZI NA MAJUKUMU MAALUMU – ${roleLabel.toUpperCase()}`
+        : `RE: OFFICIAL SPECIAL ASSIGNMENT AND APPOINTMENT LETTER – ${roleLabel.toUpperCase()}`;
 
     return (
-      <article className="bg-white text-[#142024] font-serif leading-relaxed p-6 sm:p-10 print:p-4 max-w-[780px] mx-auto print:max-w-none">
-        {/* Clean White School Header */}
-        <div className="text-center border-b-2 border-[#142024] pb-4 mb-6">
-          <div className="flex items-center justify-center gap-4">
-            <img
-              src={logoSrc}
-              alt={schoolNameUpper}
-              referrerPolicy="no-referrer"
-              className="w-16 h-16 object-contain shrink-0"
-            />
-            <div className="text-left">
-              <div className="text-lg font-bold uppercase tracking-tight text-[#142024]">
-                {schoolNameUpper}
-              </div>
-              <div className="text-xs text-[#334155]">
-                {t.levels[profile?.schoolLevel || 'O_LEVEL']}
-                {profile?.region ? ` · ${profile.region}` : ''}
-                {profile?.academicYear ? ` · ${profile.academicYear}` : ''}
-              </div>
+      <article className="bg-white text-[#142024] font-sans leading-relaxed p-6 sm:p-10 print:px-6 print:py-4 max-w-[820px] mx-auto print:max-w-none">
+        {/* Official PO-RALG Dual-Logo Letterhead */}
+        <OfficialLetterhead officeLine={officeTitle} />
+
+        {/* Ref No (Left) & Sender Address Block (Right) */}
+        <div className="flex items-start justify-between gap-6 text-[12.5px] sm:text-[13px] mb-5">
+          <div className="pt-0.5">
+            <strong>{language === 'SW' ? 'Kumb. Na:' : 'Ref. No:'}</strong>{' '}
+            <span className="font-semibold text-[#111827]">{letter.referenceNo || '—'}</span>
+          </div>
+          <div className="text-right font-bold text-[#111827] leading-[1.4] shrink-0">
+            <div>{officeTitle},</div>
+            <div>{schoolNameUpper},</div>
+            <div>{poBoxDisplay},</div>
+            <div>{effectiveLocationUpper}.</div>
+            <div className="mt-1">
+              {language === 'SW' ? 'Tarehe:' : 'Date:'} {dateDisplay}
             </div>
           </div>
         </div>
 
-        {/* Ref & Date */}
-        <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm mb-6">
-          <div>
-            <strong>{pt.letterRefPrefix}:</strong>{' '}
-            <span className="font-mono">{letter.referenceNo || '—'}</span>
-          </div>
-          <div>
-            <strong>{pt.letterDatePrefix}</strong> {localizedDate}
-          </div>
-        </div>
-
-        {/* Recipient */}
-        <div className="text-sm mb-5 space-y-0.5">
-          <div>
-            <strong>{pt.letterToPrefix}</strong> {letter.teacherName}
-          </div>
+        {/* Recipient Block */}
+        <div className="text-[12.5px] sm:text-[13px] leading-[1.42] mb-5">
+          <div className="font-bold text-[#111827]">{language === 'SW' ? 'Kwa:' : 'To:'}</div>
+          <div className="font-bold text-[#111827]">{teacherNameUpper},</div>
+          <div>{schoolNameUpper},</div>
+          <div>{poBoxDisplay},</div>
+          <div>{effectiveLocationUpper}.</div>
           {letter.teacherPhone && (
-            <div className="text-xs text-[#334155] font-mono">{letter.teacherPhone}</div>
+            <div className="mt-0.5">
+              <strong>{language === 'SW' ? 'Simu:' : 'Phone:'}</strong> {letter.teacherPhone}
+            </div>
           )}
         </div>
 
-        {/* Greeting */}
-        <div className="text-sm mb-4">
-          {pt.letterDearPrefix} <strong>{letter.teacherName}</strong>,
+        {/* Salutation */}
+        <div className="text-[13px] mb-3.5">
+          {pt.letterDearPrefix} <strong className="text-[#111827]">{teacherNameUpper}</strong>,
         </div>
 
-        {/* Subject Line */}
-        <div className="text-sm font-bold underline uppercase tracking-wide mb-5">
-          {pt.letterSubjectPrefix} {roleLabel.toUpperCase()}
+        {/* Centered Bold Underlined Subject Line */}
+        <div className="text-center text-[13px] font-bold underline underline-offset-4 uppercase tracking-wide text-[#111827] mb-4 leading-snug">
+          {subjectLine}
         </div>
 
-        {/* Opening */}
-        <p className="text-sm text-justify mb-4">
-          {pt.letterOpening.replace('{ROLE}', roleLabel)}
+        {/* Opening Paragraph with bold key highlights */}
+        <p className="text-[13px] text-justify leading-[1.6] mb-3.5">
+          {language === 'SW' ? (
+            <>
+              Rejea kichwa cha habari hapo juu. Ofisi ya Mkuu wa Shule katika{' '}
+              <strong>{schoolNameUpper}</strong> inapenda kukuteua rasmi kutekeleza jukumu maalumu
+              la <strong>{roleLabel}</strong> kwa <strong>{periodDisplay}</strong> kuanzia tarehe{' '}
+              <strong>{dateDisplay}</strong>. Umeaminiwa kutekeleza majukumu yafuatayo:
+            </>
+          ) : (
+            <>
+              Reference is made to the heading above. The Office of the Head of School at{' '}
+              <strong>{schoolNameUpper}</strong> is pleased to formally appoint you for the special
+              assignment of <strong>{roleLabel}</strong> for <strong>{periodDisplay}</strong>{' '}
+              effective <strong>{dateDisplay}</strong>. You are entrusted with the following key
+              responsibilities:
+            </>
+          )}
         </p>
 
-        {/* Effective Date / Period */}
-        <div className="text-sm mb-5 space-y-1">
-          <div>
-            <strong>{pt.letterEffectiveLabel}:</strong> {localizedDate}
-          </div>
-          {letter.termOrPeriod && (
-            <div>
-              <strong>{pt.letterPeriodLabel}:</strong> {letter.termOrPeriod}
-            </div>
+        {/* Numbered Key Responsibilities */}
+        <div className="mb-4">
+          <h4 className="text-[12.5px] font-bold uppercase tracking-wide text-[#111827] mb-2">
+            {language === 'SW' ? 'MAJUKUMU MAKUU:' : 'KEY RESPONSIBILITIES:'}
+          </h4>
+          {dutyLines.length > 0 ? (
+            <ol className="space-y-1.5 text-[13px] leading-[1.55] pl-4">
+              {dutyLines.map((line, idx) => (
+                <li key={idx} className="text-justify">
+                  <strong className="mr-1.5">{idx + 1}.</strong>
+                  {line}
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="text-[13px] whitespace-pre-line text-justify">{letter.dutiesText}</p>
           )}
         </div>
 
-        {/* Duties */}
-        <div className="mb-5">
-          <h4 className="text-sm font-bold mb-1.5">{pt.letterDutiesHeading}:</h4>
-          <p className="text-sm whitespace-pre-line text-justify">{letter.dutiesText}</p>
-        </div>
-
-        {/* Mandatory Security Directive for EXAM_SUPERVISOR & EXAM_INVIGILATOR */}
+        {/* Mandatory Examination Security Directive Box (matches attached PDF exactly) */}
         {showSecurityDirective && (
-          <div className="my-5 p-4 border-2 border-[#142024] bg-white print-avoid-break">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide mb-1.5">
-              <ShieldAlert className="w-4 h-4 shrink-0" />
-              <span>{pt.letterPhoneDirectiveTitle}</span>
-            </div>
-            <p className="text-sm text-justify leading-relaxed">{pt.letterPhoneDirectiveBody}</p>
+          <div className="my-5 px-4 py-3.5 border border-[#142024] border-l-[4px] border-l-[#0F4C5C] bg-[#F1F5F6] print-avoid-break">
+            <p className="text-[12.5px] leading-[1.58] text-justify text-[#111824]">
+              <strong className="uppercase">{pt.letterPhoneDirectiveTitle}:</strong>{' '}
+              {pt.letterPhoneDirectiveBody}
+            </p>
           </div>
         )}
 
-        {/* Prose-only Payment Statement (ONLY when role toggle is ON; NEVER a table!) */}
+        {/* Prose-only Payment & Allowance Statement (ONLY when role toggle is ON; NEVER a table!) */}
         {isPaid && (
-          <div className="my-5 print-avoid-break">
-            <h4 className="text-sm font-bold mb-1">{pt.letterPaymentHeading}:</h4>
-            <p className="text-sm text-justify">
+          <div className="my-4 print-avoid-break">
+            <h4 className="text-[12.5px] font-bold uppercase tracking-wide text-[#111827] mb-1.5">
+              {language === 'SW'
+                ? 'TAARIFA YA MALIPO NA POSHO:'
+                : 'PAYMENT AND ALLOWANCE STATEMENT:'}
+            </h4>
+            <p className="text-[13px] leading-[1.6] text-justify">
               {entitlement
-                ? pt.letterPaymentBody
-                    .replace('{BUDGET}', entitlement.budgetTitle)
-                    .replace('{AMOUNT}', formatTzs(entitlement.amount))
+                ? language === 'SW'
+                  ? `Kwa kutambua jukumu hili maalumu, utastahili posho ya jumla ya ${formatTzsExact(entitlement.amount)} ikijumuisha majukumu yote ya mtihani husika (${entitlement.budgetTitle}), itakayolipwa baada ya kukamilisha majukumu yako kwa ufanisi na uthibitisho wa Ofisi ya Taaluma.`
+                  : `In recognition of this special assignment, you shall be entitled to a total allowance of ${formatTzsExact(entitlement.amount)} covering all days and sessions of the relevant examination (${entitlement.budgetTitle}), payable upon satisfactory completion of your duties and verification by the Academic Office.`
                 : pt.letterPaymentBodyNoBudget}
             </p>
           </div>
         )}
 
         {/* Closing */}
-        <p className="text-sm text-justify mt-5 mb-10">{pt.letterClosingPara}</p>
+        <p className="text-[13px] leading-[1.6] text-justify mt-4 mb-10">{pt.letterClosingPara}</p>
 
-        {/* Signature */}
-        <div className="text-sm print-avoid-break">
-          <div>{pt.letterSignOff}</div>
-          <div className="mt-12 w-56 border-b border-[#142024]" />
-          <div className="mt-1.5 font-bold">
-            {letter.signedByName?.trim() || '________________________'}
+        {/* Side-by-Side Dual Dotted Signature Block */}
+        <div className="grid grid-cols-2 gap-8 sm:gap-12 text-[12.5px] sm:text-[13px] print-avoid-break mt-10">
+          {/* Left: Head of School */}
+          <div>
+            <div className="font-bold text-[#111827]">{pt.letterSignOff}</div>
+            <div className="mt-14 w-full max-w-[220px] border-b border-dotted border-[#142024]" />
+            <div className="mt-1.5 font-bold text-[#111827]">
+              {letter.signedByName?.trim() || '________________________'}
+            </div>
+            <div className="font-bold uppercase text-[#111827] text-[12px]">
+              {signerTitleDisplay}
+            </div>
+            <div className="text-[11px] uppercase text-[#475569] mt-0.5">{schoolNameUpper}</div>
           </div>
-          <div className="text-xs font-semibold uppercase tracking-wide">{signerTitleDisplay}</div>
+
+          {/* Right: Recipient Acknowledgment */}
+          <div>
+            <div className="font-bold text-[#111827]">
+              {language === 'SW' ? 'Uthibitisho wa Mpokeaji:' : 'Recipient Acknowledgment:'}
+            </div>
+            <div className="mt-14 w-full max-w-[220px] border-b border-dotted border-[#142024]" />
+            <div className="mt-1.5 font-bold text-[#111827]">{teacherNameUpper}</div>
+            <div className="text-[12px] text-[#334155]">
+              {language === 'SW' ? 'Sahihi ya Mwalimu na Tarehe' : 'Teacher Signature & Date'}
+            </div>
+          </div>
         </div>
 
-        {/* CC */}
-        <div className="mt-8 pt-4 border-t border-[#CBD5E1] text-xs text-[#334155] print-avoid-break">
-          <div className="font-bold mb-1">{pt.letterCopiedTo}</div>
-          <ul className="list-disc list-inside space-y-0.5">
-            <li>{pt.copyAcademicOffice}</li>
-            <li>{pt.copyStaffFile}</li>
-          </ul>
+        {/* Clean PDF Footer Line */}
+        <div className="mt-12 pt-3 border-t border-[#CBD5E1] text-[10px] text-[#64748B] tracking-wide print-avoid-break">
+          {language === 'SW'
+            ? 'EMA (USSTS) • BARUA RASMI YA UTEUZI NA MAJUKUMU MAALUMU • 1/1'
+            : 'EMA (USSTS) • SPECIAL ASSIGNMENT & APPOINTMENT LETTER • 1/1'}
         </div>
       </article>
     );
@@ -497,6 +585,34 @@ export const DutyLettersPage: React.FC = () => {
                     → <strong className="text-[#0F4C5C]">{relevantBudget.examTitle}</strong>
                   </span>
                 )}
+              </div>
+
+              {/* Letterhead Address Inputs (stored locally in browser) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div>
+                  <label className="block text-xs font-medium text-[#526369] mb-1">
+                    {language === 'SW' ? 'S.L.P. (Kichwa cha Barua)' : 'P.O. Box (Letterhead)'}
+                  </label>
+                  <input
+                    type="text"
+                    value={poBox}
+                    onChange={(e) => handlePoBoxChange(e.target.value)}
+                    placeholder="P.O. BOX 211"
+                    className="w-full min-h-[38px] px-3 rounded-lg border border-[#C7D4D8] bg-white text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#526369] mb-1">
+                    {language === 'SW' ? 'Mji / Wilaya (Kichwa cha Barua)' : 'Town / District (Letterhead)'}
+                  </label>
+                  <input
+                    type="text"
+                    value={location}
+                    onChange={(e) => handleLocationChange(e.target.value)}
+                    placeholder={profile?.region || 'URAMBO'}
+                    className="w-full min-h-[38px] px-3 rounded-lg border border-[#C7D4D8] bg-white text-sm"
+                  />
+                </div>
               </div>
 
               {/* 14 Role Paid/Unpaid Toggles */}

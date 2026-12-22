@@ -3,7 +3,7 @@ import { Printer, Mail } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { PHASE_C_TRANSLATIONS } from '../i18n/phaseCTranslations';
 import { formatLocalizedDate, formatTzs } from '../lib/budgetUtils';
-import { resolveSchoolLogoSrc } from '../lib/imageUtils';
+import { OfficialLetterhead } from '../components/OfficialLetterhead';
 import type { AppRoute } from '../types/models';
 
 type BudgetScope = 'ALL' | 'PREP' | 'PRODUCTION' | 'COMPILATION' | 'MARKING' | 'INVIGILATION' | 'LAB';
@@ -84,7 +84,6 @@ export const BudgetLettersPage: React.FC<BudgetLettersPageProps> = ({ onNavigate
       : poBox.toUpperCase();
   const locationUpper = location.toUpperCase();
   const formattedDate = formatLocalizedDate(letterDate, language);
-  const logoSrc = resolveSchoolLogoSrc(profile?.schoolLogoBase64);
 
   if (examBudgets.length === 0) {
     return (
@@ -217,46 +216,40 @@ export const BudgetLettersPage: React.FC<BudgetLettersPageProps> = ({ onNavigate
 
       {/* Formal Printable White A4 Budget Request Letter */}
       {budget && (
-        <article className="print-sheet bg-white border border-[#C7D4D8] rounded-xl p-8 sm:p-12 max-w-[820px] mx-auto text-[#142024] font-serif leading-relaxed shadow-xs print:max-w-none print:p-6">
-          {/* Subtle optional emblem */}
-          <div className="flex items-center justify-center mb-6">
-            <img
-              src={logoSrc}
-              alt={schoolNameUpper}
-              referrerPolicy="no-referrer"
-              className="w-16 h-16 object-contain rounded"
-            />
-          </div>
+        <article className="print-sheet bg-white border border-[#C7D4D8] rounded-xl p-8 sm:p-11 max-w-[820px] mx-auto text-[#142024] font-sans leading-relaxed shadow-xs print:max-w-none print:p-6">
+          <OfficialLetterhead officeLine={pt.senderOffice} />
 
-          {/* Sender Address (right-aligned formal block) */}
-          <div className="flex justify-end mb-8">
-            <div className="text-left text-sm font-semibold space-y-0.5 min-w-[240px]">
+          {/* Sender Address (right-aligned bold block) */}
+          <div className="flex justify-end mb-7">
+            <div className="text-right text-[13px] font-bold space-y-0.5 min-w-[240px]">
               <div>{pt.senderOffice},</div>
               <div>{schoolNameUpper},</div>
               <div>{boxDisplay},</div>
               <div>{locationUpper}.</div>
-              <div className="pt-2 font-normal">{formattedDate}</div>
+              <div className="pt-1">
+                {language === 'SW' ? 'Tarehe:' : 'Date:'} {formattedDate}
+              </div>
             </div>
           </div>
 
           {/* Recipient Address (left-aligned) */}
-          <div className="text-left text-sm font-semibold space-y-0.5 mb-7">
-            <div>{pt.recipientTitle},</div>
+          <div className="text-left text-[13px] space-y-0.5 mb-6">
+            <div className="font-bold">{pt.recipientTitle},</div>
             <div>{schoolNameUpper},</div>
             <div>{boxDisplay},</div>
             <div>{locationUpper}.</div>
           </div>
 
           {/* Salutation */}
-          <div className="text-sm font-semibold mb-4">{pt.salutation}</div>
+          <div className="text-[13px] font-semibold mb-4">{pt.salutation}</div>
 
           {/* Subject Line */}
-          <div className="text-sm font-bold underline uppercase tracking-wide mb-5 leading-snug">
+          <div className="text-[13px] font-bold underline underline-offset-4 uppercase tracking-wide text-center mb-5 leading-snug">
             {scopeInfo.subjectLine}
           </div>
 
           {/* Numbered body paragraphs starting at 2. */}
-          <div className="space-y-4 text-sm text-justify">
+          <div className="space-y-4 text-[13px] text-justify leading-[1.65]">
             <p>
               <strong>2.</strong>{' '}
               {pt.para2
@@ -275,13 +268,21 @@ export const BudgetLettersPage: React.FC<BudgetLettersPageProps> = ({ onNavigate
           </div>
 
           {/* Closing Signature Block */}
-          <div className="mt-12 text-sm print-avoid-break">
-            <div>{pt.closing}</div>
-            <div className="mt-12 w-56 border-b border-[#142024]" />
-            <div className="mt-1.5 font-semibold uppercase">
+          <div className="mt-14 text-[13px] print-avoid-break">
+            <div className="font-bold">{pt.closing}</div>
+            <div className="mt-12 w-56 border-b border-dotted border-[#142024]" />
+            <div className="mt-1.5 font-bold uppercase">
               {signerName.trim() || '________________________'}
             </div>
-            <div className="font-bold uppercase">{signerTitle}</div>
+            <div className="font-bold uppercase text-[12px]">{signerTitle}</div>
+            <div className="text-[11px] uppercase text-[#475569]">{schoolNameUpper}</div>
+          </div>
+
+          {/* Footer Line */}
+          <div className="mt-12 pt-3 border-t border-[#CBD5E1] text-[10px] text-[#64748B] tracking-wide">
+            {language === 'SW'
+              ? 'EMA (USSTS) • BARUA YA MAOMBI YA BAJETI YA MTIHANI • 1/1'
+              : 'EMA (USSTS) • EXAMINATION BUDGET REQUEST LETTER • 1/1'}
           </div>
         </article>
       )}
