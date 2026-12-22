@@ -1,0 +1,6 @@
+{
+  "name": "EMA (USSTS)",
+  "description": "Bilingual Kiswahili/English School Management PWA for managing classes, streams, students, subjects, teachers, and duty rosters.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

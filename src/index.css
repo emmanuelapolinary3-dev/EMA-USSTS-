@@ -1,0 +1,128 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-primary: #0F4C5C;
+  --color-brand-primary-hover: #0B3A46;
+  --color-brand-primary-container: #CBE7F0;
+  --color-brand-secondary: #B87014;
+  --color-brand-secondary-hover: #965A0E;
+  --color-brand-secondary-container: #FDE7C6;
+  --color-brand-tertiary: #9E2A2B;
+  --color-brand-tertiary-container: #FCDAD9;
+  --color-app-bg: #F5F8F9;
+  --color-app-surface: #FFFFFF;
+  --color-app-surface-variant: #E7EFF1;
+  --color-app-on-surface: #142024;
+  --color-app-muted: #526369;
+  --color-app-outline: #C7D4D8;
+
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: var(--color-app-on-surface);
+    background-color: var(--color-app-bg);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  button, a, select, input, textarea {
+    outline-color: var(--color-brand-primary);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom), 0.25rem);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Clean white A4 print styles for Attendance, Timetable, School Results, and Report Cards */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  html, body {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  aside,
+  header,
+  nav[aria-label="Mobile navigation"],
+  .no-print {
+    display: none !important;
+  }
+
+  main {
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .md\:pl-64,
+  .lg\:pl-68 {
+    padding-left: 0 !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-sheet {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+  }
+
+  .print-page-break {
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .print-avoid-break {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  .print-table th,
+  .print-table td {
+    border: 1px solid #B0BEC5 !important;
+    padding: 5px 7px !important;
+    color: #000000 !important;
+  }
+
+  .print-table thead tr {
+    background: #E7EFF1 !important;
+  }
+}
+
+.print-only {
+  display: none;
+}
