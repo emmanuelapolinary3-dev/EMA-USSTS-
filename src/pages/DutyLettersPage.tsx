@@ -350,15 +350,17 @@ export const DutyLettersPage: React.FC = () => {
 
     const officeTitle =
       language === 'SW' ? 'OFISI YA MKUU WA SHULE' : 'OFFICE OF THE HEAD OF SCHOOL';
+    const addressHeadLine =
+      language === 'SW' ? 'MKUU WA SHULE' : 'THE HEAD OF SCHOOL';
     const subjectLine =
       language === 'SW'
         ? `YAH: BARUA RASMI YA UTEUZI NA MAJUKUMU MAALUMU – ${roleLabel.toUpperCase()}`
         : `RE: OFFICIAL SPECIAL ASSIGNMENT AND APPOINTMENT LETTER – ${roleLabel.toUpperCase()}`;
 
     return (
-      <article className="bg-white text-[#142024] font-sans leading-relaxed p-6 sm:p-10 print:px-6 print:py-4 max-w-[820px] mx-auto print:max-w-none">
+      <article className="bg-white text-[#142024] font-sans leading-relaxed p-6 sm:p-8 print:px-5 print:py-3 max-w-[820px] mx-auto print:max-w-none">
         {/* Official PO-RALG Dual-Logo Letterhead */}
-        <OfficialLetterhead officeLine={officeTitle} />
+        <OfficialLetterhead officeLine={officeTitle} className="mb-4" />
 
         {/* Ref No (Left) & Sender Address Block (Right) */}
         <div className="flex items-start justify-between gap-6 text-[12.5px] sm:text-[13px] mb-5">
@@ -366,8 +368,8 @@ export const DutyLettersPage: React.FC = () => {
             <strong>{language === 'SW' ? 'Kumb. Na:' : 'Ref. No:'}</strong>{' '}
             <span className="font-semibold text-[#111827]">{letter.referenceNo || '—'}</span>
           </div>
-          <div className="text-right font-bold text-[#111827] leading-[1.4] shrink-0">
-            <div>{officeTitle},</div>
+          <div className="text-right font-bold text-[#111827] leading-[1.38] shrink-0">
+            <div>{addressHeadLine},</div>
             <div>{schoolNameUpper},</div>
             <div>{poBoxDisplay},</div>
             <div>{effectiveLocationUpper}.</div>
@@ -377,32 +379,18 @@ export const DutyLettersPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Recipient Block */}
-        <div className="text-[12.5px] sm:text-[13px] leading-[1.42] mb-5">
-          <div className="font-bold text-[#111827]">{language === 'SW' ? 'Kwa:' : 'To:'}</div>
-          <div className="font-bold text-[#111827]">{teacherNameUpper},</div>
-          <div>{schoolNameUpper},</div>
-          <div>{poBoxDisplay},</div>
-          <div>{effectiveLocationUpper}.</div>
-          {letter.teacherPhone && (
-            <div className="mt-0.5">
-              <strong>{language === 'SW' ? 'Simu:' : 'Phone:'}</strong> {letter.teacherPhone}
-            </div>
-          )}
-        </div>
-
         {/* Salutation */}
         <div className="text-[13px] mb-3.5">
           {pt.letterDearPrefix} <strong className="text-[#111827]">{teacherNameUpper}</strong>,
         </div>
 
         {/* Centered Bold Underlined Subject Line */}
-        <div className="text-center text-[13px] font-bold underline underline-offset-4 uppercase tracking-wide text-[#111827] mb-4 leading-snug">
+        <div className="text-center text-[13px] font-bold underline underline-offset-4 uppercase tracking-wide text-[#111827] mb-3.5 leading-snug">
           {subjectLine}
         </div>
 
         {/* Opening Paragraph with bold key highlights */}
-        <p className="text-[13px] text-justify leading-[1.6] mb-3.5">
+        <p className="text-[13px] text-justify leading-[1.56] mb-3">
           {language === 'SW' ? (
             <>
               Rejea kichwa cha habari hapo juu. Ofisi ya Mkuu wa Shule katika{' '}
@@ -422,12 +410,12 @@ export const DutyLettersPage: React.FC = () => {
         </p>
 
         {/* Numbered Key Responsibilities */}
-        <div className="mb-4">
-          <h4 className="text-[12.5px] font-bold uppercase tracking-wide text-[#111827] mb-2">
+        <div className="mb-3.5">
+          <h4 className="text-[12.5px] font-bold uppercase tracking-wide text-[#111827] mb-1.5">
             {language === 'SW' ? 'MAJUKUMU MAKUU:' : 'KEY RESPONSIBILITIES:'}
           </h4>
           {dutyLines.length > 0 ? (
-            <ol className="space-y-1.5 text-[13px] leading-[1.55] pl-4">
+            <ol className="space-y-1 text-[12.5px] sm:text-[13px] leading-[1.5] pl-4">
               {dutyLines.map((line, idx) => (
                 <li key={idx} className="text-justify">
                   <strong className="mr-1.5">{idx + 1}.</strong>
@@ -442,8 +430,8 @@ export const DutyLettersPage: React.FC = () => {
 
         {/* Mandatory Examination Security Directive Box (matches attached PDF exactly) */}
         {showSecurityDirective && (
-          <div className="my-5 px-4 py-3.5 border border-[#142024] border-l-[4px] border-l-[#0F4C5C] bg-[#F1F5F6] print-avoid-break">
-            <p className="text-[12.5px] leading-[1.58] text-justify text-[#111824]">
+          <div className="my-4 px-4 py-3 border border-[#142024] border-l-[4px] border-l-[#0F4C5C] bg-[#F1F5F6] print-avoid-break">
+            <p className="text-[12px] sm:text-[12.5px] leading-[1.5] text-justify text-[#111824]">
               <strong className="uppercase">{pt.letterPhoneDirectiveTitle}:</strong>{' '}
               {pt.letterPhoneDirectiveBody}
             </p>
@@ -452,13 +440,13 @@ export const DutyLettersPage: React.FC = () => {
 
         {/* Prose-only Payment & Allowance Statement (ONLY when role toggle is ON; NEVER a table!) */}
         {isPaid && (
-          <div className="my-4 print-avoid-break">
-            <h4 className="text-[12.5px] font-bold uppercase tracking-wide text-[#111827] mb-1.5">
+          <div className="my-3.5 print-avoid-break">
+            <h4 className="text-[12.5px] font-bold uppercase tracking-wide text-[#111827] mb-1">
               {language === 'SW'
                 ? 'TAARIFA YA MALIPO NA POSHO:'
                 : 'PAYMENT AND ALLOWANCE STATEMENT:'}
             </h4>
-            <p className="text-[13px] leading-[1.6] text-justify">
+            <p className="text-[12.5px] sm:text-[13px] leading-[1.55] text-justify">
               {entitlement
                 ? language === 'SW'
                   ? `Kwa kutambua jukumu hili maalumu, utastahili posho ya jumla ya ${formatTzsExact(entitlement.amount)} ikijumuisha majukumu yote ya mtihani husika (${entitlement.budgetTitle}), itakayolipwa baada ya kukamilisha majukumu yako kwa ufanisi na uthibitisho wa Ofisi ya Taaluma.`
@@ -469,14 +457,14 @@ export const DutyLettersPage: React.FC = () => {
         )}
 
         {/* Closing */}
-        <p className="text-[13px] leading-[1.6] text-justify mt-4 mb-10">{pt.letterClosingPara}</p>
+        <p className="text-[12.5px] sm:text-[13px] leading-[1.55] text-justify mt-3 mb-7">{pt.letterClosingPara}</p>
 
         {/* Side-by-Side Dual Dotted Signature Block */}
-        <div className="grid grid-cols-2 gap-8 sm:gap-12 text-[12.5px] sm:text-[13px] print-avoid-break mt-10">
+        <div className="grid grid-cols-2 gap-8 sm:gap-12 text-[12.5px] sm:text-[13px] print-avoid-break mt-6">
           {/* Left: Head of School */}
           <div>
             <div className="font-bold text-[#111827]">{pt.letterSignOff}</div>
-            <div className="mt-14 w-full max-w-[220px] border-b border-dotted border-[#142024]" />
+            <div className="mt-11 w-full max-w-[220px] border-b border-dotted border-[#142024]" />
             <div className="mt-1.5 font-bold text-[#111827]">
               {letter.signedByName?.trim() || '________________________'}
             </div>
@@ -491,7 +479,7 @@ export const DutyLettersPage: React.FC = () => {
             <div className="font-bold text-[#111827]">
               {language === 'SW' ? 'Uthibitisho wa Mpokeaji:' : 'Recipient Acknowledgment:'}
             </div>
-            <div className="mt-14 w-full max-w-[220px] border-b border-dotted border-[#142024]" />
+            <div className="mt-11 w-full max-w-[220px] border-b border-dotted border-[#142024]" />
             <div className="mt-1.5 font-bold text-[#111827]">{teacherNameUpper}</div>
             <div className="text-[12px] text-[#334155]">
               {language === 'SW' ? 'Sahihi ya Mwalimu na Tarehe' : 'Teacher Signature & Date'}
