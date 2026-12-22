@@ -83,7 +83,9 @@
   }
 
   .md\:pl-64,
-  .lg\:pl-68 {
+  .lg\:pl-68,
+  .md\:pl-\[276px\],
+  .lg\:pl-\[292px\] {
     padding-left: 0 !important;
   }
 

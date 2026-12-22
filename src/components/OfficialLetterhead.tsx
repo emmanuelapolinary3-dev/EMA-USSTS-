@@ -38,13 +38,15 @@ export const OfficialLetterhead: React.FC<OfficialLetterheadProps> = ({
   const nationalAlt = language === 'SW' ? 'Nembo ya Taifa' : 'Tanzania National Emblem';
 
   return (
-    <div className={`border-b-[2.5px] border-[#0F4C5C] pb-3.5 mb-5 print-avoid-break ${className}`}>
-      <div className="flex items-center justify-between gap-3 sm:gap-4">
+    <div className={`mb-5 print-avoid-break ${className}`}>
+      <div className="flex items-center justify-between gap-3 sm:gap-4 pb-3">
         {/* Left: Boxed Tanzania National Emblem */}
-        <div className="w-[62px] h-[62px] sm:w-[74px] sm:h-[74px] border border-[#CBD5E1] rounded-md bg-white p-1 flex items-center justify-center shrink-0">
+        <div className="w-[62px] h-[62px] sm:w-[74px] sm:h-[74px] print:w-[72px] print:h-[72px] border border-[#CBD5E1] rounded-md bg-white p-1 flex items-center justify-center shrink-0">
           <img
             src={NATIONAL_EMBLEM_URL}
             alt={nationalAlt}
+            loading="eager"
+            decoding="sync"
             className="w-full h-full object-contain"
           />
         </div>
@@ -69,14 +71,28 @@ export const OfficialLetterhead: React.FC<OfficialLetterheadProps> = ({
         </div>
 
         {/* Right: Boxed School Logo */}
-        <div className="w-[62px] h-[62px] sm:w-[74px] sm:h-[74px] border border-[#CBD5E1] rounded-md bg-white p-1 flex items-center justify-center shrink-0">
+        <div className="w-[62px] h-[62px] sm:w-[74px] sm:h-[74px] print:w-[72px] print:h-[72px] border border-[#CBD5E1] rounded-md bg-white p-1 flex items-center justify-center shrink-0">
           <img
             src={logoSrc}
             alt={schoolNameUpper}
             referrerPolicy="no-referrer"
+            loading="eager"
+            decoding="sync"
             className="w-full h-full object-contain"
           />
         </div>
+      </div>
+
+      {/* Tanzania National Flag Color Divider Bar (Green · Gold · Black · Gold · Blue) */}
+      <div
+        aria-hidden="true"
+        className="flex h-[5px] w-full rounded-full overflow-hidden [print-color-adjust:exact] [-webkit-print-color-adjust:exact]"
+      >
+        <div className="flex-1 bg-[#1EB53A]" />
+        <div className="w-[10%] bg-[#FCD116]" />
+        <div className="w-[22%] bg-[#000000]" />
+        <div className="w-[10%] bg-[#FCD116]" />
+        <div className="flex-1 bg-[#00A3DD]" />
       </div>
     </div>
   );
