@@ -274,17 +274,23 @@ export const TeachersPage: React.FC = () => {
           <table className="print-table w-full text-left border-collapse text-xs sm:text-[12.5px]">
             <thead>
               <tr className="bg-[#E7EFF1]">
-                <th className="py-2 px-2.5 border border-[#B0BEC5] w-10 text-center">#</th>
-                <th className="py-2 px-2.5 border border-[#B0BEC5] w-20">{t.teachers.shortCode}</th>
-                <th className="py-2 px-2.5 border border-[#B0BEC5]">{t.teachers.fullName}</th>
-                <th className="py-2 px-2.5 border border-[#B0BEC5]">{t.teachers.phone}</th>
-                <th className="py-2 px-2.5 border border-[#B0BEC5] whitespace-nowrap">
+                <th className="py-2 px-2.5 border border-[#B0BEC5] w-10 text-center uppercase font-bold">#</th>
+                <th className="py-2 px-2.5 border border-[#B0BEC5] w-20 text-center uppercase font-bold">
+                  {t.teachers.shortCode}
+                </th>
+                <th className="py-2 px-2.5 border border-[#B0BEC5] text-center uppercase font-bold">
+                  {t.teachers.fullName}
+                </th>
+                <th className="py-2 px-2.5 border border-[#B0BEC5] text-center uppercase font-bold">
+                  {t.teachers.phone}
+                </th>
+                <th className="py-2 px-2.5 border border-[#B0BEC5] text-center uppercase font-bold whitespace-nowrap">
                   {t.teachers.dutyStartDate}
                 </th>
-                <th className="py-2 px-2.5 border border-[#B0BEC5] whitespace-nowrap">
+                <th className="py-2 px-2.5 border border-[#B0BEC5] text-center uppercase font-bold whitespace-nowrap">
                   {t.teachers.dutyEndDate}
                 </th>
-                <th className="py-2 px-2.5 border border-[#B0BEC5] w-28">
+                <th className="py-2 px-2.5 border border-[#B0BEC5] w-28 text-center uppercase font-bold">
                   {language === 'SW' ? 'Sahihi' : 'Signature'}
                 </th>
               </tr>
@@ -317,13 +323,25 @@ export const TeachersPage: React.FC = () => {
           <table className="print-table w-full text-left border-collapse text-xs sm:text-[12px]">
             <thead>
               <tr className="bg-[#E7EFF1]">
-                <th className="py-2 px-2 border border-[#B0BEC5] w-9 text-center">#</th>
-                <th className="py-2 px-2 border border-[#B0BEC5] w-16">{t.teachers.shortCode}</th>
-                <th className="py-2 px-2 border border-[#B0BEC5]">{t.teachers.fullName}</th>
-                <th className="py-2 px-2 border border-[#B0BEC5]">{t.teachers.role}</th>
-                <th className="py-2 px-2 border border-[#B0BEC5]">{t.teachers.employmentType}</th>
-                <th className="py-2 px-2 border border-[#B0BEC5]">{t.common.classLabel}</th>
-                <th className="py-2 px-2 border border-[#B0BEC5]">{t.teachers.phone}</th>
+                <th className="py-2 px-2 border border-[#B0BEC5] w-9 text-center uppercase font-bold">#</th>
+                <th className="py-2 px-2 border border-[#B0BEC5] w-16 text-center uppercase font-bold">
+                  {t.teachers.shortCode}
+                </th>
+                <th className="py-2 px-2 border border-[#B0BEC5] text-center uppercase font-bold">
+                  {t.teachers.fullName}
+                </th>
+                <th className="py-2 px-2 border border-[#B0BEC5] text-center uppercase font-bold">
+                  {t.teachers.role}
+                </th>
+                <th className="py-2 px-2 border border-[#B0BEC5] text-center uppercase font-bold">
+                  {t.teachers.employmentType}
+                </th>
+                <th className="py-2 px-2 border border-[#B0BEC5] text-center uppercase font-bold">
+                  {t.common.classLabel}
+                </th>
+                <th className="py-2 px-2 border border-[#B0BEC5] text-center uppercase font-bold">
+                  {t.teachers.phone}
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -354,23 +372,13 @@ export const TeachersPage: React.FC = () => {
           </table>
         )}
 
-        {/* Dual Dotted Signature Footer */}
-        <div className="grid grid-cols-2 gap-8 sm:gap-12 mt-12 text-xs sm:text-[13px] print-avoid-break">
-          <div>
-            <div className="font-bold text-[#111827]">
-              {language === 'SW' ? 'Imeandaliwa na:' : 'Prepared by:'}
-            </div>
-            <div className="mt-12 w-full max-w-[210px] border-b border-dotted border-[#142024]" />
-            <div className="mt-1.5 font-bold uppercase text-[#111827]">
-              {language === 'SW' ? 'MWALIMU WA TAALUMA' : 'ACADEMIC MASTER'}
-            </div>
-            <div className="text-[11px] uppercase text-[#475569]">{schoolNameUpper}</div>
-          </div>
-          <div>
+        {/* Head of School Approval Signature Only */}
+        <div className="flex justify-center mt-12 text-xs sm:text-[13px] print-avoid-break">
+          <div className="w-full max-w-[260px] text-center">
             <div className="font-bold text-[#111827]">
               {language === 'SW' ? 'Imeidhinishwa na:' : 'Approved by:'}
             </div>
-            <div className="mt-12 w-full max-w-[210px] border-b border-dotted border-[#142024]" />
+            <div className="mt-12 w-full border-b border-dotted border-[#142024]" />
             <div className="mt-1.5 font-bold uppercase text-[#111827]">
               {language === 'SW' ? 'MKUU WA SHULE' : 'HEAD OF SCHOOL'}
             </div>

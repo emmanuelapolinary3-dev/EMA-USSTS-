@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Menu, X, LogOut } from 'lucide-react';
+import { Menu, X, LogOut, ArrowLeft } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { PWAInstallButton } from './PWAControls';
 import { RouteIconBadge, ROUTE_ICON_MAP } from './AppIconBadge';
@@ -100,6 +100,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       <div className="space-y-1 md:space-y-1.5">
         {items.map((item) => {
           const active = currentRoute === item.route;
+          const itemSpec = ROUTE_ICON_MAP[item.route];
           const count = navCounts[item.route];
           return (
             <button
@@ -108,16 +109,15 @@ export const AppShell: React.FC<AppShellProps> = ({
               onClick={() => handleSelectRoute(item.route)}
               className={`group w-full flex items-center gap-3 px-2.5 py-1.5 md:py-2 min-h-[42px] md:min-h-[50px] rounded-xl md:rounded-2xl text-sm md:text-[15px] transition-all duration-150 cursor-pointer text-left ${
                 active
-                  ? 'bg-[#CBE7F0]/80 text-[#0F4C5C] font-semibold shadow-[inset_0_0_0_1px_rgba(15,76,92,0.14)]'
+                  ? `${itemSpec.sidebarActive} font-semibold`
                   : muted
-                    ? 'text-[#526369] hover:bg-[#E7EFF1] hover:text-[#142024]'
-                    : 'text-[#142024] hover:bg-[#E7EFF1]/85'
+                    ? 'text-[#526369] hover:bg-[#E7EFF1]/80 hover:text-[#142024]'
+                    : 'text-[#142024] hover:bg-[#E7EFF1]/75'
               }`}
             >
               <RouteIconBadge
                 route={item.route}
                 size="nav"
-                className="group-hover:scale-110 group-hover:-translate-y-0.5 group-active:scale-95 transition-transform duration-200"
               />
               <span className="truncate flex-1">{t.nav[item.labelKey]}</span>
               {typeof count === 'number' && count > 0 && (
@@ -212,10 +212,19 @@ export const AppShell: React.FC<AppShellProps> = ({
     </div>
   );
 
+  const activeSpec = ROUTE_ICON_MAP[currentRoute];
+  const schoolSubtitle = profile?.schoolName
+    ? `${profile.schoolName}${profile.academicYear ? ` · ${profile.academicYear}` : ''}${
+        profile.currentTerm ? ` · ${t.terms[profile.currentTerm]}` : ''
+      }`
+    : t.app.subtitle;
+
   return (
-    <div className="min-h-screen bg-[#F5F8F9] flex">
+    <div
+      className={`hd-page-canvas min-h-screen flex transition-[background] duration-300 ${activeSpec.pageBg}`}
+    >
       {/* Desktop Persistent Sidebar */}
-      <aside className="no-print hidden md:flex md:flex-col md:w-[276px] lg:w-[292px] border-r border-[#C7D4D8] bg-white fixed inset-y-0 left-0 z-30">
+      <aside className="no-print hidden md:flex md:flex-col md:w-[276px] lg:w-[292px] border-r border-white/80 bg-white/90 backdrop-blur-xl shadow-[4px_0_24px_-12px_rgba(15,23,42,0.08)] fixed inset-y-0 left-0 z-30">
         {sidebarContent}
       </aside>
 
@@ -238,8 +247,8 @@ export const AppShell: React.FC<AppShellProps> = ({
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 md:pl-[276px] lg:pl-[292px] print:pl-0">
-        {/* Top Bar (compact 52px on mobile, 64px on desktop) */}
-        <header className="no-print sticky top-0 z-20 h-[52px] md:h-[68px] bg-white/95 backdrop-blur-sm border-b border-[#C7D4D8] px-3 sm:px-6 flex items-center justify-between gap-3">
+        {/* Top Bar (compact 52px on mobile, 68px on desktop, frosted HD glass) */}
+        <header className="no-print sticky top-0 z-20 h-[52px] md:h-[68px] bg-white/78 backdrop-blur-xl border-b border-white/75 shadow-[0_4px_20px_-10px_rgba(15,23,42,0.08)] px-3 sm:px-6 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 md:gap-3 min-w-0">
             <button
               type="button"
@@ -300,6 +309,52 @@ export const AppShell: React.FC<AppShellProps> = ({
 
         {/* Scrollable Page Content */}
         <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 pb-20 md:pb-8 print:max-w-none print:p-0">
+          {/* Coloured HD Display Banner when opening any module icon */}
+          {currentRoute !== 'dashboard' && (
+            <div
+              className={`hd-page-banner no-print relative overflow-hidden rounded-2xl md:rounded-3xl p-4 sm:p-5 md:p-6 mb-5 sm:mb-6 text-white shadow-[0_18px_40px_-16px_rgba(15,23,42,0.34),inset_0_1px_0_rgba(255,255,255,0.38)] ${activeSpec.bannerGradient}`}
+            >
+              {/* Crisp Retina/HD Ambient Orbs & Glass Sheen */}
+              <div
+                aria-hidden="true"
+                className={`pointer-events-none absolute -top-16 -right-12 w-56 h-56 rounded-full blur-3xl opacity-80 ${activeSpec.orbColor}`}
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -bottom-20 -left-10 w-64 h-64 rounded-full bg-white/12 blur-3xl"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-[50%] bg-gradient-to-b from-white/18 to-transparent"
+              />
+
+              <div className="relative z-10 flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                  <div className="icon-3d-interactive shrink-0">
+                    <RouteIconBadge route={currentRoute} size="lg" />
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="text-lg sm:text-xl md:text-2xl font-bold text-white tracking-tight truncate drop-shadow-[0_1px_2px_rgba(0,0,0,0.2)]">
+                      {pageTitle}
+                    </h2>
+                    <p className="text-xs sm:text-sm text-white/85 truncate mt-0.5">
+                      {schoolSubtitle}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => onNavigate('dashboard')}
+                  className="inline-flex items-center gap-1.5 min-h-[38px] px-3 sm:px-4 rounded-xl bg-white/18 hover:bg-white/28 border border-white/30 backdrop-blur-md text-white text-xs sm:text-sm font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-sm active:scale-95"
+                >
+                  <ArrowLeft className="w-4 h-4 shrink-0" />
+                  <span className="hidden sm:inline">{t.nav.dashboard}</span>
+                </button>
+              </div>
+            </div>
+          )}
+
           {children}
         </main>
       </div>

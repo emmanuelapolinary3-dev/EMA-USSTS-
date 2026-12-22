@@ -348,13 +348,9 @@ export const HeadOfSchoolPortalPage: React.FC<HeadOfSchoolPortalPageProps> = ({ 
               key={item.route}
               type="button"
               onClick={() => onNavigate(item.route)}
-              className={`group bg-white border border-[#C7D4D8] rounded-2xl md:rounded-3xl p-4 md:p-5 flex flex-col items-center justify-center gap-2.5 md:gap-3 transition-all duration-200 cursor-pointer text-center active:scale-[0.97] ${ROUTE_ICON_MAP[item.route].hoverRing}`}
+              className={`group icon-3d-tile bg-white/92 backdrop-blur-md border border-white/85 rounded-2xl md:rounded-3xl p-4 md:p-5 shadow-[0_8px_22px_-10px_rgba(15,23,42,0.12)] flex flex-col items-center justify-center gap-2.5 md:gap-3 cursor-pointer text-center ${ROUTE_ICON_MAP[item.route].hoverRing}`}
             >
-              <RouteIconBadge
-                route={item.route}
-                size="tile"
-                className="group-hover:scale-110 group-hover:-translate-y-1 transition-transform duration-200"
-              />
+              <RouteIconBadge route={item.route} size="tile" />
               <span className="text-xs sm:text-sm font-semibold text-[#142024] leading-snug">
                 {item.label}
               </span>

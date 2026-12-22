@@ -124,26 +124,41 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
 
   return (
     <div className="space-y-6">
-      {/* Active School Term & Year Header */}
-      <section className="bg-white border border-[#C7D4D8] rounded-xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-4 min-w-0">
-          <img
-            src={logoSrc}
-            alt={displaySchoolName}
-            referrerPolicy="no-referrer"
-            className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover border border-[#C7D4D8] bg-white shadow-sm shrink-0"
-          />
+      {/* Active School Term & Year Coloured HD Header */}
+      <section className="relative overflow-hidden bg-gradient-to-br from-[#0284C7] via-[#0F4C5C] to-[#1E3A8A] rounded-2xl md:rounded-3xl p-5 sm:p-6 md:p-7 text-white shadow-[0_18px_42px_-16px_rgba(15,76,92,0.48),inset_0_1px_0_rgba(255,255,255,0.34)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-20 -right-14 w-64 h-64 rounded-full bg-[#38BDF8]/35 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-24 left-12 w-72 h-72 rounded-full bg-[#6366F1]/28 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[48%] bg-gradient-to-b from-white/16 to-transparent"
+        />
+
+        <div className="relative z-10 flex items-center gap-4 min-w-0">
+          <div className="p-1 rounded-2xl bg-white/95 shadow-[0_10px_24px_-6px_rgba(0,0,0,0.3)] ring-1 ring-white/60 shrink-0">
+            <img
+              src={logoSrc}
+              alt={displaySchoolName}
+              referrerPolicy="no-referrer"
+              className="w-12 h-12 sm:w-14 sm:h-14 md:w-16 md:h-16 rounded-xl object-cover bg-white"
+            />
+          </div>
           <div className="min-w-0">
-            <div className="text-xs font-medium text-[#526369]">
+            <div className="text-xs font-medium text-white/80">
               {t.dashboard.welcome}{user?.displayName ? `, ${user.displayName.split(' ')[0]}` : ''}
             </div>
-            <h2 className="text-xl sm:text-2xl font-bold text-[#142024] truncate mt-0.5">
+            <h2 className="text-xl sm:text-2xl md:text-[26px] font-bold text-white truncate mt-0.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.2)]">
               {displaySchoolName}
             </h2>
-            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:text-sm text-[#526369]">
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:text-sm text-white/85">
               <span>{profile ? t.levels[profile.schoolLevel] : t.levels.O_LEVEL}</span>
               <span aria-hidden="true">·</span>
-              <span className="tabular-nums font-medium text-[#0F4C5C]">
+              <span className="tabular-nums font-semibold text-[#FDE68A]">
                 {profile?.academicYear || new Date().getFullYear()}
               </span>
               <span aria-hidden="true">·</span>
@@ -161,9 +176,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
         <button
           type="button"
           onClick={() => onNavigate('settings')}
-          className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 rounded-xl border border-[#C7D4D8] bg-[#F5F8F9] text-[#142024] hover:bg-[#E7EFF1] text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="relative z-10 inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 rounded-xl border border-white/30 bg-white/18 hover:bg-white/28 backdrop-blur-md text-white text-sm font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-sm active:scale-95"
         >
-          <Settings className="w-4 h-4 text-[#475569]" />
+          <Settings className="w-4 h-4 text-white" />
           <span>{t.nav.settings}</span>
         </button>
       </section>
@@ -197,7 +212,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
             key={kpi.label}
             type="button"
             onClick={() => onNavigate(kpi.route)}
-            className="bg-white border border-[#C7D4D8] rounded-2xl p-4 sm:p-5 text-left hover:border-[#0F4C5C]/60 hover:shadow-sm transition-all cursor-pointer group"
+            className="icon-3d-tile bg-white/92 backdrop-blur-md border border-white/80 rounded-2xl md:rounded-3xl p-4 sm:p-5 text-left shadow-[0_8px_22px_-10px_rgba(15,23,42,0.12)] hover:border-[#007AFF]/35 hover:shadow-[0_14px_30px_-10px_rgba(15,76,92,0.2)] cursor-pointer group"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs sm:text-sm font-medium text-[#526369] truncate">
@@ -207,7 +222,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
                 icon={kpi.icon}
                 gradient={kpi.gradient}
                 size="kpi"
-                className="group-hover:scale-110 group-hover:-translate-y-0.5 transition-transform duration-200"
               />
             </div>
             <div className="mt-3 text-2xl sm:text-3xl font-bold text-[#142024] tabular-nums font-mono">
@@ -220,7 +234,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
       {/* Secondary Insights Split */}
       <section className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Student Gender Split */}
-        <div className="bg-white border border-[#C7D4D8] rounded-2xl p-5">
+        <div className="bg-white/92 backdrop-blur-md border border-white/80 rounded-2xl p-5 shadow-[0_6px_20px_-10px_rgba(15,23,42,0.1)]">
           <h3 className="text-sm font-semibold text-[#142024]">{t.dashboard.genderSplitTitle}</h3>
           <div className="mt-4 flex items-baseline justify-between">
             <span className="text-xs text-[#526369]">{t.students.boysCount} (M)</span>
@@ -241,7 +255,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
         </div>
 
         {/* Teacher Employment Split */}
-        <div className="bg-white border border-[#C7D4D8] rounded-2xl p-5">
+        <div className="bg-white/92 backdrop-blur-md border border-white/80 rounded-2xl p-5 shadow-[0_6px_20px_-10px_rgba(15,23,42,0.1)]">
           <h3 className="text-sm font-semibold text-[#142024]">{t.dashboard.staffSplitTitle}</h3>
           <div className="mt-4 grid grid-cols-2 gap-3">
             <div>
@@ -266,7 +280,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
         </div>
 
         {/* Duty Roster Snapshot */}
-        <div className="bg-white border border-[#C7D4D8] rounded-2xl p-5 flex flex-col justify-between">
+        <div className="bg-white/92 backdrop-blur-md border border-white/80 rounded-2xl p-5 shadow-[0_6px_20px_-10px_rgba(15,23,42,0.1)] flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-[#142024]">{t.dashboard.dutySummaryTitle}</h3>
@@ -302,7 +316,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
         </div>
       </section>
 
-      {/* Core Quick Actions (iOS SpringBoard Launcher Style) */}
+      {/* Core Quick Actions (3D HD SpringBoard Launcher Style) */}
       <section>
         <div className="mb-3">
           <h3 className="text-base font-semibold text-[#142024]">{t.dashboard.quickActionsTitle}</h3>
@@ -314,13 +328,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
               key={item.route}
               type="button"
               onClick={() => onNavigate(item.route)}
-              className={`group bg-white border border-[#C7D4D8] rounded-2xl md:rounded-3xl p-4 md:p-5 flex flex-col items-center justify-center gap-2.5 md:gap-3.5 transition-all duration-200 cursor-pointer text-center active:scale-[0.97] ${ROUTE_ICON_MAP[item.route].hoverRing}`}
+              className={`group icon-3d-tile bg-white/92 backdrop-blur-md border border-white/85 rounded-2xl md:rounded-3xl p-4 md:p-5 shadow-[0_8px_22px_-10px_rgba(15,23,42,0.12)] flex flex-col items-center justify-center gap-2.5 md:gap-3.5 cursor-pointer text-center ${ROUTE_ICON_MAP[item.route].hoverRing}`}
             >
               <RouteIconBadge
                 route={item.route}
                 size="tile"
                 badgeCount={tileCounts[item.route]}
-                className="group-hover:scale-110 group-hover:-translate-y-1 transition-transform duration-200"
               />
               <span className="text-xs sm:text-sm md:text-[15px] font-semibold text-[#142024] leading-snug">
                 {item.title}
@@ -341,13 +354,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
               key={item.route}
               type="button"
               onClick={() => onNavigate(item.route)}
-              className={`group bg-white border border-[#C7D4D8] rounded-2xl md:rounded-3xl p-4 md:p-5 flex flex-col items-center justify-center gap-2.5 md:gap-3.5 transition-all duration-200 cursor-pointer text-center active:scale-[0.97] ${ROUTE_ICON_MAP[item.route].hoverRing}`}
+              className={`group icon-3d-tile bg-white/92 backdrop-blur-md border border-white/85 rounded-2xl md:rounded-3xl p-4 md:p-5 shadow-[0_8px_22px_-10px_rgba(15,23,42,0.12)] flex flex-col items-center justify-center gap-2.5 md:gap-3.5 cursor-pointer text-center ${ROUTE_ICON_MAP[item.route].hoverRing}`}
             >
               <RouteIconBadge
                 route={item.route}
                 size="tile"
                 badgeCount={tileCounts[item.route]}
-                className="group-hover:scale-110 group-hover:-translate-y-1 transition-transform duration-200"
               />
               <span className="text-xs sm:text-sm font-semibold text-[#142024] leading-snug">
                 {item.title}
@@ -368,13 +380,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
               key={item.route}
               type="button"
               onClick={() => onNavigate(item.route)}
-              className={`group bg-white border border-[#C7D4D8] rounded-2xl md:rounded-3xl p-4 md:p-5 flex flex-col items-center justify-center gap-2.5 md:gap-3.5 transition-all duration-200 cursor-pointer text-center active:scale-[0.97] ${ROUTE_ICON_MAP[item.route].hoverRing}`}
+              className={`group icon-3d-tile bg-white/92 backdrop-blur-md border border-white/85 rounded-2xl md:rounded-3xl p-4 md:p-5 shadow-[0_8px_22px_-10px_rgba(15,23,42,0.12)] flex flex-col items-center justify-center gap-2.5 md:gap-3.5 cursor-pointer text-center ${ROUTE_ICON_MAP[item.route].hoverRing}`}
             >
               <RouteIconBadge
                 route={item.route}
                 size="tile"
                 badgeCount={tileCounts[item.route]}
-                className="group-hover:scale-110 group-hover:-translate-y-1 transition-transform duration-200"
               />
               <span className="text-xs sm:text-sm font-semibold text-[#142024] leading-snug">
                 {item.title}
