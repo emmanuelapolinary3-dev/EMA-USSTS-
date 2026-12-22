@@ -1,0 +1,253 @@
+import type { AppRoute } from '../types/models';
+
+export type AccessRole =
+  | 'HEAD_OF_SCHOOL'
+  | 'ACADEMIC'
+  | 'CLASS_TEACHER'
+  | 'SUBJECT_TEACHER'
+  | 'PARENT_STUDENT';
+
+export type LockedPortal = 'head-portal' | 'academic-portal';
+
+const DEFAULT_SECRET_KEY = 'USSTS';
+const ROLE_STORAGE_KEY = 'ema_active_access_role';
+const HEAD_KEY_HASH_STORAGE = 'ema_portal_key_hash_head';
+const ACADEMIC_KEY_HASH_STORAGE = 'ema_portal_key_hash_academic';
+const UNLOCK_HEAD_SESSION = 'ema_unlocked_head_portal';
+const UNLOCK_ACADEMIC_SESSION = 'ema_unlocked_academic_portal';
+const ACCESS_EVENT = 'ema-access-change';
+
+const ALL_ROUTES: readonly AppRoute[] = [
+  'dashboard',
+  'students',
+  'subjects',
+  'teachers',
+  'subject-teachers',
+  'settings',
+  'attendance',
+  'timetable',
+  'exams',
+  'results',
+  'report-cards',
+  'parent-sms',
+  'head-portal',
+  'academic-portal',
+  'exam-budget',
+  'exam-payments',
+  'budget-letters',
+  'duty-letters',
+];
+
+export const ROLE_ALLOWED_ROUTES: Record<AccessRole, ReadonlySet<AppRoute>> = {
+  HEAD_OF_SCHOOL: new Set<AppRoute>(ALL_ROUTES),
+  ACADEMIC: new Set<AppRoute>(ALL_ROUTES),
+  CLASS_TEACHER: new Set<AppRoute>([
+    'dashboard',
+    'students',
+    'attendance',
+    'timetable',
+    'results',
+    'report-cards',
+    'parent-sms',
+  ]),
+  SUBJECT_TEACHER: new Set<AppRoute>([
+    'dashboard',
+    'subjects',
+    'timetable',
+    'exams',
+    'results',
+  ]),
+  PARENT_STUDENT: new Set<AppRoute>([
+    'dashboard',
+    'timetable',
+    'results',
+    'report-cards',
+  ]),
+};
+
+export const ROLE_META: Record<
+  AccessRole,
+  { sw: string; en: string; descSw: string; descEn: string; requiresKey?: LockedPortal }
+> = {
+  HEAD_OF_SCHOOL: {
+    sw: 'Mkuu wa Shule',
+    en: 'Head of School',
+    descSw: 'Anaona icon na kurasa zote (inahitaji ufunguo wa siri).',
+    descEn: 'Full access to all icons and pages (requires secret key).',
+    requiresKey: 'head-portal',
+  },
+  ACADEMIC: {
+    sw: 'Taaluma',
+    en: 'Academic Master',
+    descSw: 'Anaona icon na kurasa zote (inahitaji ufunguo wa siri).',
+    descEn: 'Full access to all icons and pages (requires secret key).',
+    requiresKey: 'academic-portal',
+  },
+  CLASS_TEACHER: {
+    sw: 'Mwalimu wa Darasa',
+    en: 'Class Teacher',
+    descSw: 'Wanafunzi, mahudhurio, ratiba, matokeo, ripoti na SMS za wazazi.',
+    descEn: 'Students, attendance, timetable, results, report cards & parent SMS.',
+  },
+  SUBJECT_TEACHER: {
+    sw: 'Mwalimu wa Somo',
+    en: 'Subject Teacher',
+    descSw: 'Masomo, ratiba, mitihani na uingizaji wa matokeo.',
+    descEn: 'Subjects, timetable, exams, and marks/results.',
+  },
+  PARENT_STUDENT: {
+    sw: 'Mzazi / Mwanafunzi',
+    en: 'Parent / Student',
+    descSw: 'Dashboard, matangazo, ratiba, matokeo na ripoti za wanafunzi.',
+    descEn: 'Dashboard, announcements, timetable, results & report cards.',
+  },
+};
+
+export const ACCESS_ROLE_ORDER: readonly AccessRole[] = [
+  'HEAD_OF_SCHOOL',
+  'ACADEMIC',
+  'CLASS_TEACHER',
+  'SUBJECT_TEACHER',
+  'PARENT_STUDENT',
+];
+
+function emitAccessChange(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(ACCESS_EVENT));
+  }
+}
+
+export function subscribeAccessChange(cb: () => void): () => void {
+  if (typeof window === 'undefined') return () => undefined;
+  const handler = () => cb();
+  window.addEventListener(ACCESS_EVENT, handler);
+  window.addEventListener('storage', handler);
+  return () => {
+    window.removeEventListener(ACCESS_EVENT, handler);
+    window.removeEventListener('storage', handler);
+  };
+}
+
+export function getActiveRole(): AccessRole {
+  try {
+    const raw = window.localStorage.getItem(ROLE_STORAGE_KEY) as AccessRole | null;
+    if (raw && raw in ROLE_ALLOWED_ROUTES) return raw;
+  } catch {
+    // ignore
+  }
+  return 'HEAD_OF_SCHOOL';
+}
+
+export function setActiveRole(role: AccessRole): void {
+  try {
+    window.localStorage.setItem(ROLE_STORAGE_KEY, role);
+  } catch {
+    // ignore
+  }
+  emitAccessChange();
+}
+
+export function canAccessRoute(role: AccessRole, route: AppRoute): boolean {
+  return ROLE_ALLOWED_ROUTES[role].has(route);
+}
+
+export function isLockedPortal(route: AppRoute): route is LockedPortal {
+  return route === 'head-portal' || route === 'academic-portal';
+}
+
+function sessionKeyFor(portal: LockedPortal): string {
+  return portal === 'head-portal' ? UNLOCK_HEAD_SESSION : UNLOCK_ACADEMIC_SESSION;
+}
+
+function hashStorageKeyFor(portal: LockedPortal): string {
+  return portal === 'head-portal' ? HEAD_KEY_HASH_STORAGE : ACADEMIC_KEY_HASH_STORAGE;
+}
+
+export function isPortalUnlocked(portal: LockedPortal): boolean {
+  try {
+    return window.sessionStorage.getItem(sessionKeyFor(portal)) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function unlockPortal(portal: LockedPortal): void {
+  try {
+    window.sessionStorage.setItem(sessionKeyFor(portal), '1');
+  } catch {
+    // ignore
+  }
+  emitAccessChange();
+}
+
+export function lockAllPortals(): void {
+  try {
+    window.sessionStorage.removeItem(UNLOCK_HEAD_SESSION);
+    window.sessionStorage.removeItem(UNLOCK_ACADEMIC_SESSION);
+  } catch {
+    // ignore
+  }
+  emitAccessChange();
+}
+
+async function sha256Hex(value: string): Promise<string> {
+  const normalized = value.trim().toUpperCase();
+  if (typeof window !== 'undefined' && window.crypto?.subtle) {
+    const encoded = new TextEncoder().encode(`ema_ussts_v1:${normalized}`);
+    const digest = await window.crypto.subtle.digest('SHA-256', encoded);
+    return Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+  // Minimal deterministic fallback if Web Crypto is unavailable on an insecure origin
+  let h = 5381;
+  for (let i = 0; i < normalized.length; i++) {
+    h = (h * 33) ^ normalized.charCodeAt(i);
+  }
+  return `fb_${(h >>> 0).toString(16)}`;
+}
+
+async function getExpectedHash(portal: LockedPortal): Promise<string> {
+  try {
+    const stored = window.localStorage.getItem(hashStorageKeyFor(portal));
+    if (stored) return stored;
+  } catch {
+    // ignore
+  }
+  return sha256Hex(DEFAULT_SECRET_KEY);
+}
+
+export async function verifyPortalKey(portal: LockedPortal, input: string): Promise<boolean> {
+  if (!input.trim()) return false;
+  const expected = await getExpectedHash(portal);
+  const actual = await sha256Hex(input);
+  return actual === expected;
+}
+
+export async function isUsingDefaultKey(portal: LockedPortal): Promise<boolean> {
+  try {
+    return !window.localStorage.getItem(hashStorageKeyFor(portal));
+  } catch {
+    return true;
+  }
+}
+
+export async function updatePortalKey(
+  portal: LockedPortal,
+  currentInput: string,
+  newInput: string
+): Promise<{ ok: true } | { ok: false; reason: 'wrong_current' | 'too_short' }> {
+  const validCurrent = await verifyPortalKey(portal, currentInput);
+  if (!validCurrent) return { ok: false, reason: 'wrong_current' };
+
+  const cleanedNew = newInput.trim();
+  if (cleanedNew.length < 4) return { ok: false, reason: 'too_short' };
+
+  const newHash = await sha256Hex(cleanedNew);
+  try {
+    window.localStorage.setItem(hashStorageKeyFor(portal), newHash);
+  } catch {
+    // ignore
+  }
+  return { ok: true };
+}

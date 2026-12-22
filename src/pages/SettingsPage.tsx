@@ -33,6 +33,8 @@ import {
   type SchoolClass,
 } from '../types/models';
 import { Modal } from '../components/Modal';
+import { AccessControlSettingsCard } from '../components/AccessControlSettingsCard';
+import { SchoolMembersSettingsCard } from '../components/SchoolMembersSettingsCard';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { PWAInstallButton } from '../components/PWAControls';
 import {
@@ -1184,6 +1186,8 @@ export const SettingsPage: React.FC = () => {
         confirmLabel={t.common.delete}
         loading={deletingBusy}
       />
+      <SchoolMembersSettingsCard />
+      <AccessControlSettingsCard />
     </div>
   );
 };

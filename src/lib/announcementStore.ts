@@ -1,3 +1,6 @@
+import { doc, getDoc, setDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
+import { db, handleFirestoreError, OperationType } from './firebase';
+
 export type AnnouncementCategory = 'ANNOUNCEMENT' | 'URGENT' | 'EVENT' | 'EXAM';
 
 export interface SchoolAnnouncement {
@@ -139,6 +142,113 @@ export async function deleteAnnouncement(userId?: string | null): Promise<void> 
     // ignore
   }
   emitChange();
+}
+
+const SHARED_ANNOUNCEMENT_MAX_LEN = 760000;
+
+/**
+ * Ensures an announcement image data URL fits cleanly inside Firestore's 1MB document limit
+ * so it syncs across every teacher's and parent's phone while remaining crisp.
+ */
+export async function fitAnnouncementImageForCloud(dataUrl: string): Promise<string> {
+  if (dataUrl.length <= SHARED_ANNOUNCEMENT_MAX_LEN) return dataUrl;
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onerror = () => reject(new Error('Could not re-encode announcement image.'));
+    img.onload = () => {
+      const steps: Array<{ maxDim: number; quality: number }> = [
+        { maxDim: 1280, quality: 0.78 },
+        { maxDim: 1100, quality: 0.72 },
+        { maxDim: 960, quality: 0.66 },
+        { maxDim: 800, quality: 0.6 },
+      ];
+      for (const step of steps) {
+        const longest = Math.max(img.width, img.height);
+        const ratio = longest > step.maxDim ? step.maxDim / longest : 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * ratio));
+        canvas.height = Math.max(1, Math.round(img.height * ratio));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) continue;
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        let candidate = canvas.toDataURL('image/webp', step.quality);
+        if (!candidate.startsWith('data:image/webp')) {
+          candidate = canvas.toDataURL('image/jpeg', step.quality);
+        }
+        if (candidate.length <= SHARED_ANNOUNCEMENT_MAX_LEN) {
+          resolve(candidate);
+          return;
+        }
+      }
+      resolve(dataUrl.slice(0, SHARED_ANNOUNCEMENT_MAX_LEN));
+    };
+    img.src = dataUrl;
+  });
+}
+
+export async function saveSharedAnnouncement(
+  schoolId: string,
+  updatedByUid: string,
+  data: Omit<SchoolAnnouncement, 'id' | 'updatedAt'>
+): Promise<SchoolAnnouncement> {
+  const path = `users/${schoolId}/announcements/active`;
+  const ref = doc(db, 'users', schoolId, 'announcements', 'active');
+  const title = data.title.trim().slice(0, 120);
+  const message = data.message.trim().slice(0, 1200);
+  const safeImage = data.imageDataUrl
+    ? await fitAnnouncementImageForCloud(data.imageDataUrl)
+    : undefined;
+
+  try {
+    const snap = await getDoc(ref);
+    const base: Record<string, unknown> = {
+      userId: schoolId,
+      title,
+      message,
+      category: data.category,
+      updatedByUid,
+      updatedAt: serverTimestamp(),
+    };
+    if (safeImage) base.imageDataUrl = safeImage;
+    if (data.imageName) base.imageName = data.imageName.trim().slice(0, 120);
+
+    if (snap.exists()) {
+      await setDoc(
+        ref,
+        {
+          ...base,
+          createdAt: snap.data()?.createdAt || serverTimestamp(),
+        }
+      );
+    } else {
+      await setDoc(ref, {
+        ...base,
+        createdAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+
+  return saveAnnouncement(schoolId, {
+    title,
+    message,
+    category: data.category,
+    imageDataUrl: safeImage,
+    imageName: data.imageName?.trim().slice(0, 120),
+  });
+}
+
+export async function deleteSharedAnnouncement(schoolId: string): Promise<void> {
+  const path = `users/${schoolId}/announcements/active`;
+  try {
+    await deleteDoc(doc(db, 'users', schoolId, 'announcements', 'active'));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+  await deleteAnnouncement(schoolId);
 }
 
 /**

@@ -13,10 +13,10 @@ import { useApp } from '../contexts/AppContext';
 import { ConfirmDialog } from './ConfirmDialog';
 import {
   compressAnnouncementImage,
-  deleteAnnouncement,
+  deleteSharedAnnouncement,
   downloadAnnouncementImage,
   getAnnouncement,
-  saveAnnouncement,
+  saveSharedAnnouncement,
   shareAnnouncement,
   subscribeAnnouncement,
   type AnnouncementCategory,
@@ -35,9 +35,10 @@ const CATEGORY_OPTIONS: Array<{
 ];
 
 export const AnnouncementManagerCard: React.FC = () => {
-  const { user, profile, language, notify, t } = useApp();
+  const { user, schoolId, sharedAnnouncement, profile, language, notify, t } = useApp();
   const isSw = language === 'SW';
   const schoolName = profile?.schoolName || t.dashboard.defaultSchoolName;
+  const activeSchoolId = schoolId || user?.uid || '';
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [saved, setSaved] = useState<SchoolAnnouncement | null>(null);
@@ -51,8 +52,7 @@ export const AnnouncementManagerCard: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
-  const loadExisting = async () => {
-    const existing = await getAnnouncement(user?.uid);
+  const hydrateFrom = (existing: SchoolAnnouncement | null) => {
     setSaved(existing);
     if (existing) {
       setTitle(existing.title);
@@ -70,12 +70,16 @@ export const AnnouncementManagerCard: React.FC = () => {
   };
 
   useEffect(() => {
-    void loadExisting();
+    if (sharedAnnouncement) {
+      hydrateFrom(sharedAnnouncement);
+      return;
+    }
+    void getAnnouncement(activeSchoolId).then(hydrateFrom);
     return subscribeAnnouncement(() => {
-      void getAnnouncement(user?.uid).then(setSaved);
+      void getAnnouncement(activeSchoolId).then(setSaved);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.uid]);
+  }, [activeSchoolId, sharedAnnouncement?.updatedAt]);
 
   const handleFileSelected = async (file: File | undefined) => {
     if (!file) return;
@@ -113,9 +117,10 @@ export const AnnouncementManagerCard: React.FC = () => {
       return;
     }
 
+    if (!activeSchoolId || !user?.uid) return;
     setSaving(true);
     try {
-      const record = await saveAnnouncement(user?.uid, {
+      const record = await saveSharedAnnouncement(activeSchoolId, user.uid, {
         title,
         message,
         category,
@@ -125,8 +130,8 @@ export const AnnouncementManagerCard: React.FC = () => {
       setSaved(record);
       notify(
         isSw
-          ? 'Tangazo la HD limehifadhiwa na linaonekana kwenye Dashboard.'
-          : 'HD announcement saved and now live on the Dashboard.',
+          ? 'Tangazo la HD limechapishwa kwa shule nzima kwenye Dashboard.'
+          : 'HD announcement published live to every member dashboard.',
         'success'
       );
     } catch {
@@ -140,9 +145,10 @@ export const AnnouncementManagerCard: React.FC = () => {
   };
 
   const handleConfirmDelete = async () => {
+    if (!activeSchoolId) return;
     setSaving(true);
     try {
-      await deleteAnnouncement(user?.uid);
+      await deleteSharedAnnouncement(activeSchoolId);
       setSaved(null);
       setTitle('');
       setMessage('');

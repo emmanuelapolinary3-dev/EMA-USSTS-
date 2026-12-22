@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { Layers, Settings, ArrowRight, CalendarRange, Tv } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Layers, Settings, ArrowRight, CalendarRange, Tv, Lock } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { NATIONAL_EMBLEM_URL, resolveSchoolLogoSrc } from '../lib/imageUtils';
 import {
@@ -9,6 +9,15 @@ import {
   ROUTE_ICON_MAP,
 } from '../components/AppIconBadge';
 import { AnnouncementDisplayCard } from '../components/AnnouncementDisplayCard';
+import { JoinSchoolCard } from '../components/SchoolMembersSettingsCard';
+import {
+  canAccessRoute,
+  getActiveRole,
+  isLockedPortal,
+  isPortalUnlocked,
+  subscribeAccessChange,
+  type AccessRole,
+} from '../lib/accessControl';
 import type { AppRoute } from '../types/models';
 
 interface DashboardPageProps {
@@ -29,7 +38,24 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
     examBudgets,
     dutyLetters,
     user,
+    isSchoolOwner,
+    serverRole,
+    sharedSchool,
   } = useApp();
+  const [activeRole, setActiveRole] = useState<AccessRole>(() => getActiveRole());
+  const [, setLockTick] = useState(0);
+
+  useEffect(() => {
+    return subscribeAccessChange(() => {
+      setActiveRole(getActiveRole());
+      setLockTick((n) => n + 1);
+    });
+  }, []);
+
+  const isAdmin = isSchoolOwner || serverRole === 'HEAD_OF_SCHOOL' || serverRole === 'ACADEMIC';
+  const effectiveRole: AccessRole = isAdmin ? activeRole : serverRole;
+  const canSeeSettings = canAccessRoute(effectiveRole, 'settings');
+  const canSeeTeachers = canAccessRoute(effectiveRole, 'teachers');
 
   const tileCounts: Partial<Record<AppRoute, number>> = {
     students: students.length,
@@ -270,16 +296,18 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
                   )}
                 </div>
 
-                <div className="mt-4 flex justify-center">
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('settings')}
-                    className="inline-flex items-center justify-center gap-2 min-h-[40px] px-5 py-2 rounded-xl bg-gradient-to-r from-[#0EA5E9] to-[#0284C7] hover:from-[#0284C7] hover:to-[#0369A1] text-white text-xs sm:text-sm font-semibold shadow-[0_8px_20px_-6px_rgba(2,132,199,0.55),inset_0_1px_0_rgba(255,255,255,0.4)] transition-all whitespace-nowrap shrink-0 cursor-pointer active:scale-95"
-                  >
-                    <Settings className="w-4 h-4 text-white" />
-                    <span>{t.nav.settings}</span>
-                  </button>
-                </div>
+                {canSeeSettings && (
+                  <div className="mt-4 flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('settings')}
+                      className="inline-flex items-center justify-center gap-2 min-h-[40px] px-5 py-2 rounded-xl bg-gradient-to-r from-[#0EA5E9] to-[#0284C7] hover:from-[#0284C7] hover:to-[#0369A1] text-white text-xs sm:text-sm font-semibold shadow-[0_8px_20px_-6px_rgba(2,132,199,0.55),inset_0_1px_0_rgba(255,255,255,0.4)] transition-all whitespace-nowrap shrink-0 cursor-pointer active:scale-95"
+                    >
+                      <Settings className="w-4 h-4 text-white" />
+                      <span>{t.nav.settings}</span>
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Right: Large Bright School Logo (sm+) */}
@@ -369,8 +397,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
       {/* HD Announcement Poster Display Card (Managed from Academic Portal) */}
       <AnnouncementDisplayCard onNavigate={onNavigate} />
 
-      {/* Setup guidance banner when fresh */}
-      {needsSetup && (
+      {/* Quick join card for teachers/parents signing in with their own Gmail before joining a school */}
+      {isSchoolOwner && !sharedSchool && classes.length === 0 && students.length === 0 && (
+        <JoinSchoolCard />
+      )}
+
+      {/* Setup guidance banner when fresh (admin roles only) */}
+      {needsSetup && canSeeSettings && (
         <section className="bg-[#CBE7F0]/45 border border-[#0F4C5C]/25 rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="min-w-0">
             <h3 className="text-sm sm:text-base font-semibold text-[#0F4C5C]">
@@ -491,95 +524,126 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
               </ul>
             )}
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('teachers')}
-            className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F4C5C] hover:underline cursor-pointer self-start"
-          >
-            <span>{t.dashboard.manageDuty}</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
+          {canSeeTeachers && (
+            <button
+              type="button"
+              onClick={() => onNavigate('teachers')}
+              className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F4C5C] hover:underline cursor-pointer self-start"
+            >
+              <span>{t.dashboard.manageDuty}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
       </section>
 
-      {/* Core Quick Actions (3D HD SpringBoard Launcher Style) */}
-      <section>
-        <div className="mb-3">
-          <h3 className="text-base font-semibold text-[#142024]">{t.dashboard.quickActionsTitle}</h3>
-          <p className="text-xs text-[#526369]">{t.dashboard.quickActionsSubtitle}</p>
-        </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 md:gap-4">
-          {phaseAActions.map((item) => (
-            <button
-              key={item.route}
-              type="button"
-              onClick={() => onNavigate(item.route)}
-              className={`group icon-3d-tile bg-white/92 backdrop-blur-md border border-white/85 rounded-2xl md:rounded-3xl p-4 md:p-5 shadow-[0_8px_22px_-10px_rgba(15,23,42,0.12)] flex flex-col items-center justify-center gap-2.5 md:gap-3.5 cursor-pointer text-center ${ROUTE_ICON_MAP[item.route].hoverRing}`}
-            >
-              <RouteIconBadge
-                route={item.route}
-                size="tile"
-                badgeCount={tileCounts[item.route]}
-              />
-              <span className="text-xs sm:text-sm md:text-[15px] font-semibold text-[#142024] leading-snug">
-                {item.title}
-              </span>
-            </button>
-          ))}
-        </div>
-      </section>
+      {/* Core Quick Actions (filtered by effective role) */}
+      {(() => {
+        const visible = phaseAActions.filter((item) => canAccessRoute(effectiveRole, item.route));
+        if (visible.length === 0) return null;
+        return (
+          <section>
+            <div className="mb-3">
+              <h3 className="text-base font-semibold text-[#142024]">{t.dashboard.quickActionsTitle}</h3>
+              <p className="text-xs text-[#526369]">{t.dashboard.quickActionsSubtitle}</p>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 md:gap-4">
+              {visible.map((item) => (
+                <button
+                  key={item.route}
+                  type="button"
+                  onClick={() => onNavigate(item.route)}
+                  className={`group icon-3d-tile bg-white/92 backdrop-blur-md border border-white/85 rounded-2xl md:rounded-3xl p-4 md:p-5 shadow-[0_8px_22px_-10px_rgba(15,23,42,0.12)] flex flex-col items-center justify-center gap-2.5 md:gap-3.5 cursor-pointer text-center ${ROUTE_ICON_MAP[item.route].hoverRing}`}
+                >
+                  <RouteIconBadge
+                    route={item.route}
+                    size="tile"
+                    badgeCount={tileCounts[item.route]}
+                  />
+                  <span className="text-xs sm:text-sm md:text-[15px] font-semibold text-[#142024] leading-snug">
+                    {item.title}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+        );
+      })()}
 
-      {/* Phase B Active Academic Modules */}
-      <section>
-        <h3 className="text-base font-semibold text-[#142024] mb-3">
-          {t.nav.sectionAcademics}
-        </h3>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 md:gap-4">
-          {phaseBActions.map((item) => (
-            <button
-              key={item.route}
-              type="button"
-              onClick={() => onNavigate(item.route)}
-              className={`group icon-3d-tile bg-white/92 backdrop-blur-md border border-white/85 rounded-2xl md:rounded-3xl p-4 md:p-5 shadow-[0_8px_22px_-10px_rgba(15,23,42,0.12)] flex flex-col items-center justify-center gap-2.5 md:gap-3.5 cursor-pointer text-center ${ROUTE_ICON_MAP[item.route].hoverRing}`}
-            >
-              <RouteIconBadge
-                route={item.route}
-                size="tile"
-                badgeCount={tileCounts[item.route]}
-              />
-              <span className="text-xs sm:text-sm font-semibold text-[#142024] leading-snug">
-                {item.title}
-              </span>
-            </button>
-          ))}
-        </div>
-      </section>
+      {/* Phase B Active Academic Modules (filtered by effective role) */}
+      {(() => {
+        const visible = phaseBActions.filter((item) => canAccessRoute(effectiveRole, item.route));
+        if (visible.length === 0) return null;
+        return (
+          <section>
+            <h3 className="text-base font-semibold text-[#142024] mb-3">
+              {t.nav.sectionAcademics}
+            </h3>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 md:gap-4">
+              {visible.map((item) => (
+                <button
+                  key={item.route}
+                  type="button"
+                  onClick={() => onNavigate(item.route)}
+                  className={`group icon-3d-tile bg-white/92 backdrop-blur-md border border-white/85 rounded-2xl md:rounded-3xl p-4 md:p-5 shadow-[0_8px_22px_-10px_rgba(15,23,42,0.12)] flex flex-col items-center justify-center gap-2.5 md:gap-3.5 cursor-pointer text-center ${ROUTE_ICON_MAP[item.route].hoverRing}`}
+                >
+                  <RouteIconBadge
+                    route={item.route}
+                    size="tile"
+                    badgeCount={tileCounts[item.route]}
+                  />
+                  <span className="text-xs sm:text-sm font-semibold text-[#142024] leading-snug">
+                    {item.title}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+        );
+      })()}
 
-      {/* Phase C Active Portals, Budget & Letters */}
-      <section>
-        <h3 className="text-base font-semibold text-[#142024] mb-3">
-          {t.nav.sectionFinance}
-        </h3>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 md:gap-4">
-          {phaseCActions.map((item) => (
-            <button
-              key={item.route}
-              type="button"
-              onClick={() => onNavigate(item.route)}
-              className={`group icon-3d-tile bg-white/92 backdrop-blur-md border border-white/85 rounded-2xl md:rounded-3xl p-4 md:p-5 shadow-[0_8px_22px_-10px_rgba(15,23,42,0.12)] flex flex-col items-center justify-center gap-2.5 md:gap-3.5 cursor-pointer text-center ${ROUTE_ICON_MAP[item.route].hoverRing}`}
-            >
-              <RouteIconBadge
-                route={item.route}
-                size="tile"
-                badgeCount={tileCounts[item.route]}
-              />
-              <span className="text-xs sm:text-sm font-semibold text-[#142024] leading-snug">
-                {item.title}
-              </span>
-            </button>
-          ))}
-        </div>
-      </section>
+      {/* Phase C Active Portals, Budget & Letters (filtered by effective role + lock badge) */}
+      {(() => {
+        const visible = phaseCActions.filter((item) => canAccessRoute(effectiveRole, item.route));
+        if (visible.length === 0) return null;
+        return (
+          <section>
+            <h3 className="text-base font-semibold text-[#142024] mb-3">
+              {t.nav.sectionFinance}
+            </h3>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 md:gap-4">
+              {visible.map((item) => {
+                const locked = isLockedPortal(item.route) && !isPortalUnlocked(item.route);
+                return (
+                  <button
+                    key={item.route}
+                    type="button"
+                    onClick={() => onNavigate(item.route)}
+                    className={`group relative icon-3d-tile bg-white/92 backdrop-blur-md border border-white/85 rounded-2xl md:rounded-3xl p-4 md:p-5 shadow-[0_8px_22px_-10px_rgba(15,23,42,0.12)] flex flex-col items-center justify-center gap-2.5 md:gap-3.5 cursor-pointer text-center ${ROUTE_ICON_MAP[item.route].hoverRing}`}
+                  >
+                    {locked && (
+                      <span
+                        title={language === 'SW' ? 'Inahitaji ufunguo wa siri' : 'Secret key required'}
+                        className="absolute top-2.5 right-2.5 w-6 h-6 rounded-full bg-[#FEF3C7] text-[#B45309] flex items-center justify-center shadow-sm"
+                      >
+                        <Lock className="w-3.5 h-3.5" />
+                      </span>
+                    )}
+                    <RouteIconBadge
+                      route={item.route}
+                      size="tile"
+                      badgeCount={tileCounts[item.route]}
+                    />
+                    <span className="text-xs sm:text-sm font-semibold text-[#142024] leading-snug">
+                      {item.title}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })()}
     </div>
   );
 };

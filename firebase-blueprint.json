@@ -1,0 +1,377 @@
+{
+  "entities": {
+    "SchoolProfile": {
+      "title": "SchoolProfile",
+      "description": "Root profile and school configuration document keyed by the school owner UID.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "schoolName": { "type": "string", "maxLength": 100 },
+        "schoolShortName": { "type": "string", "maxLength": 15 },
+        "schoolLevel": { "type": "string", "enum": ["PRIMARY", "O_LEVEL", "A_LEVEL"] },
+        "region": { "type": "string", "maxLength": 60 },
+        "academicYear": { "type": "integer" },
+        "currentTerm": { "type": "string", "enum": ["TERM_1", "TERM_2"] },
+        "language": { "type": "string", "enum": ["SW", "EN"] },
+        "savedStreams": { "type": "array" },
+        "unitedStreams": { "type": "array" },
+        "paidRoleCodes": { "type": "array" },
+        "selectedExamBudgetId": { "type": "string", "maxLength": 128 },
+        "schoolLogoBase64": { "type": "string", "maxLength": 245000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "schoolName", "schoolLevel", "academicYear", "currentTerm", "language", "createdAt", "updatedAt"]
+    },
+    "SchoolClass": {
+      "title": "SchoolClass",
+      "description": "Class and stream record belonging to a school.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 40 },
+        "level": { "type": "string", "enum": ["PRIMARY", "O_LEVEL", "A_LEVEL"] },
+        "stream": { "type": "string", "maxLength": 20 },
+        "classTeacher": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "level", "createdAt", "updatedAt"]
+    },
+    "Teacher": {
+      "title": "Teacher",
+      "description": "Teacher staff record with optional contact phone and duty assignment.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "maxLength": 80 },
+        "shortCode": { "type": "string", "maxLength": 12 },
+        "role": { "type": "string", "maxLength": 32 },
+        "employmentType": { "type": "string", "enum": ["PERMANENT", "CONTRACT"] },
+        "assignedClassId": { "type": "string", "maxLength": 128 },
+        "assignedClassName": { "type": "string", "maxLength": 40 },
+        "subjectSummary": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "dutyStartDate": { "type": "string", "maxLength": 20 },
+        "dutyEndDate": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fullName", "shortCode", "createdAt", "updatedAt"]
+    },
+    "Subject": {
+      "title": "Subject",
+      "description": "Academic subject catalog entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 60 },
+        "code": { "type": "string", "maxLength": 12 },
+        "level": { "type": "string", "enum": ["PRIMARY", "O_LEVEL", "A_LEVEL"] },
+        "classId": { "type": "string", "maxLength": 128 },
+        "className": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "code", "level", "createdAt", "updatedAt"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Enrolled student record linked to a registered class.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "admissionNo": { "type": "string", "maxLength": 30 },
+        "fullName": { "type": "string", "maxLength": 80 },
+        "gender": { "type": "string", "enum": ["M", "F"] },
+        "classId": { "type": "string", "maxLength": 128 },
+        "className": { "type": "string", "maxLength": 40 },
+        "stream": { "type": "string", "maxLength": 20 },
+        "parentPhone": { "type": "string", "maxLength": 30 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "admissionNo", "fullName", "gender", "classId", "className", "createdAt", "updatedAt"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Daily class attendance rollcall snapshot.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dateKey": { "type": "string", "maxLength": 10 },
+        "classId": { "type": "string", "maxLength": 128 },
+        "className": { "type": "string", "maxLength": 40 },
+        "stream": { "type": "string", "maxLength": 20 },
+        "attendanceType": { "type": "string", "maxLength": 32 },
+        "statuses": { "type": "object" },
+        "notes": { "type": "object" },
+        "presentCount": { "type": "integer" },
+        "absentCount": { "type": "integer" },
+        "lateCount": { "type": "integer" },
+        "excusedCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "dateKey", "classId", "className", "statuses", "presentCount", "absentCount", "lateCount", "excusedCount", "createdAt", "updatedAt"]
+    },
+    "TimetableSlot": {
+      "title": "TimetableSlot",
+      "description": "Weekly timetable period assignment.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "classId": { "type": "string", "maxLength": 128 },
+        "className": { "type": "string", "maxLength": 40 },
+        "dayOfWeek": { "type": "string", "enum": ["MON", "TUE", "WED", "THU", "FRI"] },
+        "periodNumber": { "type": "integer" },
+        "startTime": { "type": "string", "maxLength": 10 },
+        "endTime": { "type": "string", "maxLength": 10 },
+        "subjectId": { "type": "string", "maxLength": 128 },
+        "subjectCode": { "type": "string", "maxLength": 12 },
+        "subjectName": { "type": "string", "maxLength": 60 },
+        "teacherId": { "type": "string", "maxLength": 128 },
+        "teacherName": { "type": "string", "maxLength": 80 },
+        "room": { "type": "string", "maxLength": 30 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "classId", "className", "dayOfWeek", "periodNumber", "startTime", "endTime", "subjectId", "subjectCode", "subjectName", "teacherId", "teacherName", "createdAt", "updatedAt"]
+    },
+    "Exam": {
+      "title": "Exam",
+      "description": "School examination session metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 80 },
+        "term": { "type": "string", "enum": ["TERM_1", "TERM_2"] },
+        "year": { "type": "integer" },
+        "schoolLevel": { "type": "string", "enum": ["PRIMARY", "O_LEVEL", "A_LEVEL"] },
+        "classId": { "type": "string", "maxLength": 128 },
+        "className": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["DRAFT", "PUBLISHED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "term", "year", "schoolLevel", "classId", "className", "status", "createdAt", "updatedAt"]
+    },
+    "ExamResult": {
+      "title": "ExamResult",
+      "description": "Per-student marks, NECTA grade, points, division and rank.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "examId": { "type": "string", "maxLength": 128 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 80 },
+        "admissionNo": { "type": "string", "maxLength": 30 },
+        "gender": { "type": "string", "enum": ["M", "F"] },
+        "classId": { "type": "string", "maxLength": 128 },
+        "scores": { "type": "object" },
+        "totalMarks": { "type": "integer" },
+        "average": { "type": "number" },
+        "grade": { "type": "string", "maxLength": 4 },
+        "points": { "type": "integer" },
+        "division": { "type": "string", "maxLength": 15 },
+        "position": { "type": "integer" },
+        "remarks": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "examId", "studentId", "studentName", "admissionNo", "gender", "classId", "scores", "totalMarks", "average", "grade", "points", "division", "position", "createdAt", "updatedAt"]
+    },
+    "SmsLog": {
+      "title": "SmsLog",
+      "description": "Audit log for parent SMS dispatches.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recipientName": { "type": "string", "maxLength": 80 },
+        "recipientPhone": { "type": "string", "maxLength": 30 },
+        "message": { "type": "string", "maxLength": 600 },
+        "smsType": { "type": "string", "enum": ["RESULT_REPORT", "GENERAL"] },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "recipientName", "recipientPhone", "message", "smsType", "createdAt", "updatedAt"]
+    },
+    "ExamBudget": {
+      "title": "ExamBudget",
+      "description": "Exam budgeting and payment breakdown restricted to school admins.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "examTitle": { "type": "string", "maxLength": 80 },
+        "schoolLevel": { "type": "string", "enum": ["PRIMARY", "O_LEVEL", "A_LEVEL"] },
+        "classId": { "type": "string", "maxLength": 128 },
+        "className": { "type": "string", "maxLength": 40 },
+        "prepItems": { "type": "array" },
+        "prepTotal": { "type": "integer" },
+        "productionCopiesCount": { "type": "integer" },
+        "productionUnitCost": { "type": "integer" },
+        "productionTotal": { "type": "integer" },
+        "productionApprox": { "type": "integer" },
+        "productionPayees": { "type": "array" },
+        "compilationStudentsCount": { "type": "integer" },
+        "compilationUnitCost": { "type": "integer" },
+        "compilationTotal": { "type": "integer" },
+        "compilationApprox": { "type": "integer" },
+        "compilationPayees": { "type": "array" },
+        "markingItems": { "type": "array" },
+        "markingTotal": { "type": "integer" },
+        "markingApproxTotal": { "type": "integer" },
+        "invigilationItems": { "type": "array" },
+        "invigilationTotal": { "type": "integer" },
+        "labPracticalCost": { "type": "integer" },
+        "labTechnicianId": { "type": "string", "maxLength": 128 },
+        "labTechnicianName": { "type": "string", "maxLength": 80 },
+        "labPayees": { "type": "array" },
+        "grandTotal": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "examTitle", "schoolLevel", "classId", "className", "prepItems", "prepTotal", "productionCopiesCount", "productionUnitCost", "productionTotal", "productionApprox", "compilationStudentsCount", "compilationUnitCost", "compilationTotal", "compilationApprox", "markingItems", "markingTotal", "markingApproxTotal", "invigilationItems", "invigilationTotal", "labPracticalCost", "grandTotal", "createdAt", "updatedAt"]
+    },
+    "DutyLetter": {
+      "title": "DutyLetter",
+      "description": "Official appointment letter record restricted to school admins.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teacherId": { "type": "string", "maxLength": 128 },
+        "teacherName": { "type": "string", "maxLength": 80 },
+        "teacherPhone": { "type": "string", "maxLength": 30 },
+        "role": { "type": "string", "maxLength": 32 },
+        "referenceNo": { "type": "string", "maxLength": 60 },
+        "effectiveDate": { "type": "string", "maxLength": 20 },
+        "termOrPeriod": { "type": "string", "maxLength": 80 },
+        "dutiesText": { "type": "string", "maxLength": 2000 },
+        "signedByTitle": { "type": "string", "maxLength": 60 },
+        "signedByName": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["DRAFT", "ISSUED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "teacherName", "role", "effectiveDate", "dutiesText", "status", "createdAt", "updatedAt"]
+    },
+    "SharedAnnouncement": {
+      "title": "SharedAnnouncement",
+      "description": "Shared school dashboard announcement board synced to all members.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 120 },
+        "message": { "type": "string", "maxLength": 1200 },
+        "category": { "type": "string", "enum": ["ANNOUNCEMENT", "URGENT", "EVENT", "EXAM"] },
+        "imageDataUrl": { "type": "string", "maxLength": 800000 },
+        "imageName": { "type": "string", "maxLength": 120 },
+        "updatedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "message", "category", "updatedByUid", "createdAt", "updatedAt"]
+    },
+    "SharedSchool": {
+      "title": "SharedSchool",
+      "description": "Master school collaboration header owned by the school creator UID.",
+      "type": "object",
+      "properties": {
+        "schoolId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerEmail": { "type": "string", "maxLength": 120 },
+        "schoolName": { "type": "string", "maxLength": 100 },
+        "joinCode": { "type": "string", "maxLength": 24, "pattern": "^[A-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["schoolId", "ownerUid", "ownerEmail", "schoolName", "joinCode", "createdAt", "updatedAt"]
+    },
+    "SchoolMember": {
+      "title": "SchoolMember",
+      "description": "Authorized member email and server-enforced RBAC role within a school.",
+      "type": "object",
+      "properties": {
+        "schoolId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 120 },
+        "displayName": { "type": "string", "maxLength": 80 },
+        "role": { "type": "string", "enum": ["HEAD_OF_SCHOOL", "ACADEMIC", "CLASS_TEACHER", "SUBJECT_TEACHER", "PARENT_STUDENT"] },
+        "status": { "type": "string", "enum": ["ACTIVE", "REVOKED"] },
+        "memberUid": { "type": "string", "maxLength": 128 },
+        "assignedClassId": { "type": "string", "maxLength": 128 },
+        "addedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["schoolId", "ownerUid", "email", "displayName", "role", "status", "addedByUid", "createdAt", "updatedAt"]
+    },
+    "MemberDirectoryEntry": {
+      "title": "MemberDirectoryEntry",
+      "description": "Private email-keyed pointer letting a verified user discover their assigned school.",
+      "type": "object",
+      "properties": {
+        "emailId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 120 },
+        "schoolId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "schoolName": { "type": "string", "maxLength": 100 },
+        "role": { "type": "string", "enum": ["HEAD_OF_SCHOOL", "ACADEMIC", "CLASS_TEACHER", "SUBJECT_TEACHER", "PARENT_STUDENT"] },
+        "status": { "type": "string", "enum": ["ACTIVE", "REVOKED"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["emailId", "email", "schoolId", "ownerUid", "schoolName", "role", "status", "updatedAt"]
+    },
+    "SchoolCodeLookup": {
+      "title": "SchoolCodeLookup",
+      "description": "Public-free join-code lookup containing zero PII.",
+      "type": "object",
+      "properties": {
+        "joinCode": { "type": "string", "maxLength": 24, "pattern": "^[A-Z0-9_\\-]+$" },
+        "schoolId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "schoolName": { "type": "string", "maxLength": 100 },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["joinCode", "schoolId", "schoolName", "ownerUid", "active", "updatedAt"]
+    },
+    "SchoolJoinRequest": {
+      "title": "SchoolJoinRequest",
+      "description": "Pending membership request awaiting admin approval.",
+      "type": "object",
+      "properties": {
+        "schoolId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 120 },
+        "displayName": { "type": "string", "maxLength": 80 },
+        "requestedRole": { "type": "string", "enum": ["CLASS_TEACHER", "SUBJECT_TEACHER", "PARENT_STUDENT"] },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "requesterUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["schoolId", "email", "displayName", "requestedRole", "status", "requesterUid", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{schoolId}": { "schema": { "$ref": "#/entities/SchoolProfile" }, "description": "School profile and settings keyed by school owner UID." },
+    "/users/{schoolId}/classes/{classId}": { "schema": { "$ref": "#/entities/SchoolClass" }, "description": "School classes and streams." },
+    "/users/{schoolId}/teachers/{teacherId}": { "schema": { "$ref": "#/entities/Teacher" }, "description": "Teachers directory and duty roster." },
+    "/users/{schoolId}/subjects/{subjectId}": { "schema": { "$ref": "#/entities/Subject" }, "description": "Subjects catalog." },
+    "/users/{schoolId}/students/{studentId}": { "schema": { "$ref": "#/entities/Student" }, "description": "Enrolled students." },
+    "/users/{schoolId}/attendance/{recordId}": { "schema": { "$ref": "#/entities/AttendanceRecord" }, "description": "Daily attendance records." },
+    "/users/{schoolId}/timetable/{slotId}": { "schema": { "$ref": "#/entities/TimetableSlot" }, "description": "Weekly timetable slots." },
+    "/users/{schoolId}/exams/{examId}": { "schema": { "$ref": "#/entities/Exam" }, "description": "Exam sessions." },
+    "/users/{schoolId}/examResults/{resultId}": { "schema": { "$ref": "#/entities/ExamResult" }, "description": "Student exam results." },
+    "/users/{schoolId}/smsLogs/{logId}": { "schema": { "$ref": "#/entities/SmsLog" }, "description": "Parent SMS audit logs." },
+    "/users/{schoolId}/examBudgets/{budgetId}": { "schema": { "$ref": "#/entities/ExamBudget" }, "description": "Exam budgets and payments." },
+    "/users/{schoolId}/dutyLetters/{letterId}": { "schema": { "$ref": "#/entities/DutyLetter" }, "description": "Teacher duty appointment letters." },
+    "/users/{schoolId}/announcements/{announcementId}": { "schema": { "$ref": "#/entities/SharedAnnouncement" }, "description": "Shared school dashboard announcements." },
+    "/schools/{schoolId}": { "schema": { "$ref": "#/entities/SharedSchool" }, "description": "Shared school workspace header." },
+    "/schools/{schoolId}/members/{emailId}": { "schema": { "$ref": "#/entities/SchoolMember" }, "description": "Approved member email allow-list and RBAC roles." },
+    "/schools/{schoolId}/joinRequests/{emailId}": { "schema": { "$ref": "#/entities/SchoolJoinRequest" }, "description": "Pending join requests submitted via school code." },
+    "/memberDirectory/{emailId}": { "schema": { "$ref": "#/entities/MemberDirectoryEntry" }, "description": "Private email-to-school pointer for verified users." },
+    "/schoolCodes/{joinCode}": { "schema": { "$ref": "#/entities/SchoolCodeLookup" }, "description": "Join code lookup with zero PII." }
+  }
+}

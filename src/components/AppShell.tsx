@@ -1,9 +1,17 @@
-import React, { useState } from 'react';
-import { Menu, X, LogOut, ArrowLeft } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Menu, X, LogOut, ArrowLeft, Lock, UserCog } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { PWAInstallButton } from './PWAControls';
 import { RouteIconBadge, ROUTE_ICON_MAP } from './AppIconBadge';
 import { resolveSchoolLogoSrc } from '../lib/imageUtils';
+import {
+  ROLE_META,
+  canAccessRoute,
+  isLockedPortal,
+  isPortalUnlocked,
+  subscribeAccessChange,
+  type AccessRole,
+} from '../lib/accessControl';
 import type { AppRoute } from '../types/models';
 
 interface NavItem {
@@ -51,6 +59,8 @@ interface AppShellProps {
   currentRoute: AppRoute;
   onNavigate: (route: AppRoute) => void;
   pageTitle: string;
+  activeRole: AccessRole;
+  onOpenRoleSwitcher?: () => void;
   children: React.ReactNode;
 }
 
@@ -58,6 +68,8 @@ export const AppShell: React.FC<AppShellProps> = ({
   currentRoute,
   onNavigate,
   pageTitle,
+  activeRole,
+  onOpenRoleSwitcher,
   children,
 }) => {
   const {
@@ -75,6 +87,9 @@ export const AppShell: React.FC<AppShellProps> = ({
     dutyLetters,
   } = useApp();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [, setLockTick] = useState(0);
+
+  useEffect(() => subscribeAccessChange(() => setLockTick((n) => n + 1)), []);
 
   const logoSrc = resolveSchoolLogoSrc(profile?.schoolLogoBase64);
 
@@ -92,56 +107,64 @@ export const AppShell: React.FC<AppShellProps> = ({
     setDrawerOpen(false);
   };
 
-  const renderNavSection = (title: string, items: NavItem[], muted = false) => (
-    <div className="mb-5 md:mb-6">
-      <div className="px-3 mb-2 text-[11px] font-semibold text-[#526369] uppercase tracking-wider">
-        {title}
+  const renderNavSection = (title: string, items: NavItem[], muted = false) => {
+    const visibleItems = items.filter((item) => canAccessRoute(activeRole, item.route));
+    if (visibleItems.length === 0) return null;
+    return (
+      <div className="mb-5 md:mb-6">
+        <div className="px-3 mb-2 text-[11px] font-semibold text-[#526369] uppercase tracking-wider">
+          {title}
+        </div>
+        <div className="space-y-1 md:space-y-1.5">
+          {visibleItems.map((item) => {
+            const active = currentRoute === item.route;
+            const itemSpec = ROUTE_ICON_MAP[item.route];
+            const count = navCounts[item.route];
+            const locked = isLockedPortal(item.route) && !isPortalUnlocked(item.route);
+            return (
+              <button
+                key={item.route}
+                type="button"
+                onClick={() => handleSelectRoute(item.route)}
+                className={`group w-full flex items-center gap-3 px-2.5 py-1.5 md:py-2 min-h-[42px] md:min-h-[50px] rounded-xl md:rounded-2xl text-sm md:text-[15px] transition-all duration-150 cursor-pointer text-left ${
+                  active
+                    ? `${itemSpec.sidebarActive} font-semibold`
+                    : muted
+                      ? 'text-[#526369] hover:bg-[#E7EFF1]/80 hover:text-[#142024]'
+                      : 'text-[#142024] hover:bg-[#E7EFF1]/75'
+                }`}
+              >
+                <RouteIconBadge
+                  route={item.route}
+                  size="nav"
+                />
+                <span className="truncate flex-1">{t.nav[item.labelKey]}</span>
+                {locked && (
+                  <Lock className="w-3.5 h-3.5 text-[#B87014] shrink-0" aria-label="Locked" />
+                )}
+                {typeof count === 'number' && count > 0 && (
+                  <span
+                    className={`text-[11px] font-semibold tabular-nums px-2 py-0.5 rounded-full shrink-0 ${
+                      active
+                        ? 'bg-[#0F4C5C] text-white'
+                        : 'bg-[#E7EFF1] text-[#526369] group-hover:bg-white'
+                    }`}
+                  >
+                    {count > 99 ? '99+' : count}
+                  </span>
+                )}
+                {item.phase && (
+                  <span className="text-[10px] font-semibold text-[#B87014] shrink-0">
+                    {item.phase}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
-      <div className="space-y-1 md:space-y-1.5">
-        {items.map((item) => {
-          const active = currentRoute === item.route;
-          const itemSpec = ROUTE_ICON_MAP[item.route];
-          const count = navCounts[item.route];
-          return (
-            <button
-              key={item.route}
-              type="button"
-              onClick={() => handleSelectRoute(item.route)}
-              className={`group w-full flex items-center gap-3 px-2.5 py-1.5 md:py-2 min-h-[42px] md:min-h-[50px] rounded-xl md:rounded-2xl text-sm md:text-[15px] transition-all duration-150 cursor-pointer text-left ${
-                active
-                  ? `${itemSpec.sidebarActive} font-semibold`
-                  : muted
-                    ? 'text-[#526369] hover:bg-[#E7EFF1]/80 hover:text-[#142024]'
-                    : 'text-[#142024] hover:bg-[#E7EFF1]/75'
-              }`}
-            >
-              <RouteIconBadge
-                route={item.route}
-                size="nav"
-              />
-              <span className="truncate flex-1">{t.nav[item.labelKey]}</span>
-              {typeof count === 'number' && count > 0 && (
-                <span
-                  className={`text-[11px] font-semibold tabular-nums px-2 py-0.5 rounded-full shrink-0 ${
-                    active
-                      ? 'bg-[#0F4C5C] text-white'
-                      : 'bg-[#E7EFF1] text-[#526369] group-hover:bg-white'
-                  }`}
-                >
-                  {count > 99 ? '99+' : count}
-                </span>
-              )}
-              {item.phase && (
-                <span className="text-[10px] font-semibold text-[#B87014] shrink-0">
-                  {item.phase}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
+    );
+  };
 
   const sidebarContent = (
     <div className="flex flex-col h-full bg-white">
@@ -187,6 +210,38 @@ export const AppShell: React.FC<AppShellProps> = ({
 
       {/* Sidebar Footer */}
       <div className="p-3 border-t border-[#E7EFF1] space-y-2.5 shrink-0">
+        {onOpenRoleSwitcher ? (
+          <button
+            type="button"
+            onClick={() => {
+              setDrawerOpen(false);
+              onOpenRoleSwitcher();
+            }}
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl border border-[#C7D4D8] bg-[#F5F8F9] hover:bg-[#E7EFF1] text-left transition-colors cursor-pointer"
+          >
+            <UserCog className="w-4 h-4 text-[#0F4C5C] shrink-0" />
+            <div className="min-w-0 flex-1">
+              <div className="text-[10px] font-medium text-[#526369] uppercase tracking-wider leading-none">
+                {language === 'SW' ? 'Wajibu' : 'Role'}
+              </div>
+              <div className="text-xs font-bold text-[#0F4C5C] truncate mt-0.5">
+                {language === 'SW' ? ROLE_META[activeRole].sw : ROLE_META[activeRole].en}
+              </div>
+            </div>
+          </button>
+        ) : (
+          <div className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl border border-[#CBE7F0] bg-[#F0F9FF] text-left">
+            <UserCog className="w-4 h-4 text-[#0F4C5C] shrink-0" />
+            <div className="min-w-0 flex-1">
+              <div className="text-[10px] font-medium text-[#526369] uppercase tracking-wider leading-none">
+                {language === 'SW' ? 'Wajibu Wako' : 'Your Role'}
+              </div>
+              <div className="text-xs font-bold text-[#0F4C5C] truncate mt-0.5">
+                {language === 'SW' ? ROLE_META[activeRole].sw : ROLE_META[activeRole].en}
+              </div>
+            </div>
+          </div>
+        )}
         <PWAInstallButton variant="sidebar" />
         <div className="px-2 py-1 flex items-center gap-2.5 min-w-0">
           {user?.photoURL ? (
@@ -359,38 +414,53 @@ export const AppShell: React.FC<AppShellProps> = ({
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation (compact 58px for <= 15% sticky height cap) */}
-      <nav
-        aria-label="Mobile navigation"
-        className="no-print md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#C7D4D8] grid grid-cols-5 h-[58px] pb-safe"
-      >
-        {MOBILE_BOTTOM_TABS.map((item) => {
-          const spec = ROUTE_ICON_MAP[item.route];
-          const Icon = spec.icon;
-          const active = currentRoute === item.route;
-          return (
-            <button
-              key={item.route}
-              type="button"
-              onClick={() => onNavigate(item.route)}
-              className={`flex flex-col items-center justify-center gap-0.5 px-1 transition-colors cursor-pointer ${
-                active ? `${spec.activeColor} font-semibold` : 'text-[#526369]'
-              }`}
-            >
-              {active ? (
-                <RouteIconBadge route={item.route} size="sm" />
-              ) : (
-                <span className={`w-7 h-7 flex items-center justify-center ${spec.activeColor} opacity-75`}>
-                  <Icon className="w-[20px] h-[20px]" strokeWidth={2} />
-                </span>
-              )}
-              <span className="text-[10px] truncate max-w-full leading-tight">
-                {t.nav[item.labelKey]}
-              </span>
-            </button>
-          );
-        })}
-      </nav>
+      {/* Mobile Bottom Navigation (filtered by active role, compact 58px) */}
+      {(() => {
+        const visibleTabs = MOBILE_BOTTOM_TABS.filter((item) =>
+          canAccessRoute(activeRole, item.route)
+        );
+        const colClass =
+          visibleTabs.length <= 2
+            ? 'grid-cols-2'
+            : visibleTabs.length === 3
+              ? 'grid-cols-3'
+              : visibleTabs.length === 4
+                ? 'grid-cols-4'
+                : 'grid-cols-5';
+        return (
+          <nav
+            aria-label="Mobile navigation"
+            className={`no-print md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#C7D4D8] grid ${colClass} h-[58px] pb-safe`}
+          >
+            {visibleTabs.map((item) => {
+              const spec = ROUTE_ICON_MAP[item.route];
+              const Icon = spec.icon;
+              const active = currentRoute === item.route;
+              return (
+                <button
+                  key={item.route}
+                  type="button"
+                  onClick={() => onNavigate(item.route)}
+                  className={`flex flex-col items-center justify-center gap-0.5 px-1 transition-colors cursor-pointer ${
+                    active ? `${spec.activeColor} font-semibold` : 'text-[#526369]'
+                  }`}
+                >
+                  {active ? (
+                    <RouteIconBadge route={item.route} size="sm" />
+                  ) : (
+                    <span className={`w-7 h-7 flex items-center justify-center ${spec.activeColor} opacity-75`}>
+                      <Icon className="w-[20px] h-[20px]" strokeWidth={2} />
+                    </span>
+                  )}
+                  <span className="text-[10px] truncate max-w-full leading-tight">
+                    {t.nav[item.labelKey]}
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
+        );
+      })()}
     </div>
   );
 };

@@ -23,6 +23,19 @@ import { ExamPaymentsPage } from './pages/ExamPaymentsPage';
 import { BudgetLettersPage } from './pages/BudgetLettersPage';
 import { DutyLettersPage } from './pages/DutyLettersPage';
 import { PlaceholderModulePage } from './pages/PlaceholderModulePage';
+import { PortalLockModal, RoleSwitcherModal } from './components/PortalLockModal';
+import {
+  ROLE_META,
+  canAccessRoute,
+  getActiveRole,
+  isLockedPortal,
+  isPortalUnlocked,
+  lockAllPortals,
+  setActiveRole,
+  subscribeAccessChange,
+  type AccessRole,
+  type LockedPortal,
+} from './lib/accessControl';
 import { PHASE_B_ROUTES, PHASE_C_ROUTES, type AppRoute } from './types/models';
 
 const VALID_ROUTES = new Set<AppRoute>([
@@ -42,20 +55,127 @@ function readRouteFromHash(): AppRoute {
 }
 
 const AppRouter: React.FC = () => {
-  const { user, authReady, dataLoading, t } = useApp();
+  const { user, isSchoolOwner, serverRole, authReady, dataLoading, language, notify, t } = useApp();
   const [route, setRoute] = useState<AppRoute>(() => readRouteFromHash());
   const [pendingBudgetId, setPendingBudgetId] = useState<string>('');
+  const [activeRole, setActiveRoleState] = useState<AccessRole>(() => getActiveRole());
+  const isAdmin = isSchoolOwner || serverRole === 'HEAD_OF_SCHOOL' || serverRole === 'ACADEMIC';
+  const effectiveRole: AccessRole = isAdmin ? activeRole : serverRole;
+  const [lockModalPortal, setLockModalPortal] = useState<LockedPortal | null>(null);
+  const [pendingRouteAfterUnlock, setPendingRouteAfterUnlock] = useState<AppRoute | null>(null);
+  const [pendingRoleAfterUnlock, setPendingRoleAfterUnlock] = useState<AccessRole | null>(null);
+  const [roleSwitcherOpen, setRoleSwitcherOpen] = useState(false);
 
   useEffect(() => {
-    const onHashChange = () => setRoute(readRouteFromHash());
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    const syncAccess = () => {
+      const nextRole = getActiveRole();
+      setActiveRoleState(nextRole);
+    };
+    return subscribeAccessChange(syncAccess);
   }, []);
 
+  useEffect(() => {
+    if (!canAccessRoute(effectiveRole, route)) {
+      setRoute('dashboard');
+      window.location.hash = '/dashboard';
+    }
+  }, [effectiveRole, route]);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const next = readRouteFromHash();
+      const roleNow = isAdmin ? getActiveRole() : serverRole;
+      if (!canAccessRoute(roleNow, next)) {
+        setRoute('dashboard');
+        window.location.hash = '/dashboard';
+        return;
+      }
+      if (isLockedPortal(next) && !isPortalUnlocked(next)) {
+        setPendingRouteAfterUnlock(next);
+        setPendingRoleAfterUnlock(null);
+        setLockModalPortal(next);
+        return;
+      }
+      setRoute(next);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, [isAdmin, serverRole]);
+
+  useEffect(() => {
+    if (!user) {
+      lockAllPortals();
+    }
+  }, [user]);
+
   const navigate = (next: AppRoute) => {
+    if (!canAccessRoute(effectiveRole, next)) {
+      notify(
+        language === 'SW'
+          ? 'Wajibu wako wa sasa hauna ruhusa ya kufungua ukurasa huu.'
+          : 'Your current role does not have access to this page.',
+        'info'
+      );
+      return;
+    }
+    if (isLockedPortal(next) && !isPortalUnlocked(next)) {
+      setPendingRouteAfterUnlock(next);
+      setPendingRoleAfterUnlock(null);
+      setLockModalPortal(next);
+      return;
+    }
     setRoute(next);
     window.location.hash = `/${next}`;
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSelectRole = (nextRole: AccessRole) => {
+    if (!isAdmin) return;
+    const requiredPortal = ROLE_META[nextRole].requiresKey;
+    if (requiredPortal && !isPortalUnlocked(requiredPortal) && nextRole !== activeRole) {
+      setRoleSwitcherOpen(false);
+      setPendingRoleAfterUnlock(nextRole);
+      setPendingRouteAfterUnlock(null);
+      setLockModalPortal(requiredPortal);
+      return;
+    }
+    setActiveRole(nextRole);
+    setActiveRoleState(nextRole);
+    setRoleSwitcherOpen(false);
+    if (!canAccessRoute(nextRole, route)) {
+      setRoute('dashboard');
+      window.location.hash = '/dashboard';
+    }
+    notify(
+      language === 'SW'
+        ? `Umeingia kama: ${ROLE_META[nextRole].sw}`
+        : `Switched role to: ${ROLE_META[nextRole].en}`,
+      'success'
+    );
+  };
+
+  const handlePortalUnlocked = () => {
+    const nextRoute = pendingRouteAfterUnlock;
+    const nextRole = pendingRoleAfterUnlock;
+    setLockModalPortal(null);
+    setPendingRouteAfterUnlock(null);
+    setPendingRoleAfterUnlock(null);
+
+    if (nextRole) {
+      setActiveRole(nextRole);
+      setActiveRoleState(nextRole);
+      notify(
+        language === 'SW'
+          ? `Umeingia kama: ${ROLE_META[nextRole].sw}`
+          : `Switched role to: ${ROLE_META[nextRole].en}`,
+        'success'
+      );
+    }
+    if (nextRoute) {
+      setRoute(nextRoute);
+      window.location.hash = `/${nextRoute}`;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   const openPaymentsForBudget = (budgetId: string) => {
@@ -167,9 +287,31 @@ const AppRouter: React.FC = () => {
 
   return (
     <>
-      <AppShell currentRoute={route} onNavigate={navigate} pageTitle={pageTitles[route]}>
+      <AppShell
+        currentRoute={route}
+        onNavigate={navigate}
+        pageTitle={pageTitles[route]}
+        activeRole={effectiveRole}
+        onOpenRoleSwitcher={isAdmin ? () => setRoleSwitcherOpen(true) : undefined}
+      >
         {renderPage()}
       </AppShell>
+      <PortalLockModal
+        open={!!lockModalPortal}
+        portal={lockModalPortal}
+        onClose={() => {
+          setLockModalPortal(null);
+          setPendingRouteAfterUnlock(null);
+          setPendingRoleAfterUnlock(null);
+        }}
+        onUnlocked={handlePortalUnlocked}
+      />
+      <RoleSwitcherModal
+        open={roleSwitcherOpen}
+        activeRole={activeRole}
+        onClose={() => setRoleSwitcherOpen(false)}
+        onSelectRole={handleSelectRole}
+      />
       <OfflineIndicator />
       <ToastViewport />
     </>
