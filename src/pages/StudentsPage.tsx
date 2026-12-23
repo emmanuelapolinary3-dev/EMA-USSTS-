@@ -36,7 +36,7 @@ interface StudentsPageProps {
 }
 
 export const StudentsPage: React.FC<StudentsPageProps> = ({ onNavigate }) => {
-  const { user, profile, classes, students, t, notify } = useApp();
+  const { schoolId, profile, classes, students, t, notify } = useApp();
 
   // Filters
   const [search, setSearch] = useState('');
@@ -146,7 +146,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ onNavigate }) => {
 
   const handleSaveStudent = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user?.uid) return;
+    if (!schoolId) return;
     const cleanAdm = admissionNo.trim();
     const cleanName = fullName.trim();
     const chosenClass = classes.find((c) => c.id === classId);
@@ -179,16 +179,16 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ onNavigate }) => {
       };
 
       if (editingStudent) {
-        await updateStudent(user.uid, editingStudent.id, payload);
+        await updateStudent(schoolId, editingStudent.id, payload);
         notify(t.common.updatedSuccess);
       } else {
-        await createStudent(user.uid, payload);
+        await createStudent(schoolId, payload);
         notify(t.common.createdSuccess);
       }
 
       // Auto-save new custom stream into /users/{userId}.savedStreams
       if (finalStream && !(profile?.savedStreams || []).includes(finalStream)) {
-        await addStreamToSaved(user.uid, finalStream, profile?.savedStreams || []);
+        await addStreamToSaved(schoolId, finalStream, profile?.savedStreams || []);
       }
 
       setFormOpen(false);
@@ -218,10 +218,10 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ onNavigate }) => {
   };
 
   const handleConfirmDeleteSingle = async () => {
-    if (!user?.uid || !deleteTarget) return;
+    if (!schoolId || !deleteTarget) return;
     setDeleting(true);
     try {
-      await deleteStudent(user.uid, deleteTarget.id);
+      await deleteStudent(schoolId, deleteTarget.id);
       setSelectedIds((prev) => prev.filter((id) => id !== deleteTarget.id));
       setDeleteTarget(null);
       notify(t.common.deletedSuccess);
@@ -234,10 +234,10 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ onNavigate }) => {
   };
 
   const handleConfirmBatchDelete = async () => {
-    if (!user?.uid || selectedIds.length === 0) return;
+    if (!schoolId || selectedIds.length === 0) return;
     setDeleting(true);
     try {
-      await batchDeleteStudents(user.uid, selectedIds);
+      await batchDeleteStudents(schoolId, selectedIds);
       setSelectedIds([]);
       setBatchDeleteOpen(false);
       notify(t.students.batchDeletedSuccess);
@@ -250,13 +250,13 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ onNavigate }) => {
   };
 
   const handleConfirmBatchMove = async () => {
-    if (!user?.uid || selectedIds.length === 0 || !moveTargetClassId) return;
+    if (!schoolId || selectedIds.length === 0 || !moveTargetClassId) return;
     const targetClass = classes.find((c) => c.id === moveTargetClassId);
     if (!targetClass) return;
     setMoving(true);
     try {
       await batchMoveStudents(
-        user.uid,
+        schoolId,
         selectedIds,
         targetClass.id,
         targetClass.name,
@@ -362,18 +362,18 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ onNavigate }) => {
   };
 
   const handleConfirmCsvImport = async () => {
-    if (!user?.uid || csvValidRows.length === 0) {
+    if (!schoolId || csvValidRows.length === 0) {
       notify(t.students.csvNoValidRows, 'error');
       return;
     }
     setCsvImporting(true);
     try {
-      const count = await batchCreateStudents(user.uid, csvValidRows);
+      const count = await batchCreateStudents(schoolId, csvValidRows);
       // Persist any new streams discovered during CSV import
       const discovered = Array.from(new Set(csvValidRows.map((r) => r.stream).filter(Boolean) as string[]));
       for (const s of discovered) {
         if (!(profile?.savedStreams || []).includes(s)) {
-          await addStreamToSaved(user.uid, s, profile?.savedStreams || []);
+          await addStreamToSaved(schoolId, s, profile?.savedStreams || []);
         }
       }
       setCsvOpen(false);

@@ -16,11 +16,23 @@ import {
 } from 'firebase/firestore';
 import { auth, db, googleProvider, testConnection, handleFirestoreError, OperationType } from '../lib/firebase';
 import { ensureSchoolProfile, updateUserLanguage } from '../lib/firestoreService';
-import { setActiveRole, type AccessRole } from '../lib/accessControl';
 import {
+  formatRolesLabel,
+  isAdminRoles,
+  normalizeRoles,
+  setActiveRole,
+  type AccessRole,
+} from '../lib/accessControl';
+import {
+  captureInviteFromUrl,
+  clearPendingInvite,
+  emailToMemberId,
   linkMemberUidIfNeeded,
   lookupMySchoolMembership,
+  readPendingInvite,
+  redeemSchoolInvite,
   type MemberDirectoryEntry,
+  type SchoolInvite,
   type SchoolJoinRequest,
   type SchoolMember,
   type SharedSchool,
@@ -55,8 +67,13 @@ interface AppContextValue {
   isSchoolOwner: boolean;
   membership: MemberDirectoryEntry | null;
   serverRole: AccessRole;
+  serverRoles: AccessRole[];
+  assignedClassId: string;
+  assignedStream: string;
+  assignedSubjectCodes: string[];
   sharedSchool: SharedSchool | null;
   schoolMembers: SchoolMember[];
+  schoolInvites: SchoolInvite[];
   joinRequests: SchoolJoinRequest[];
   sharedAnnouncement: SchoolAnnouncement | null;
   refreshMembership: () => Promise<void>;
@@ -106,8 +123,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [schoolId, setSchoolId] = useState<string | null>(null);
   const [membership, setMembership] = useState<MemberDirectoryEntry | null>(null);
   const [serverRole, setServerRole] = useState<AccessRole>('HEAD_OF_SCHOOL');
+  const [serverRoles, setServerRoles] = useState<AccessRole[]>(['HEAD_OF_SCHOOL']);
+  const [assignedClassId, setAssignedClassId] = useState('');
+  const [assignedStream, setAssignedStream] = useState('');
+  const [assignedSubjectCodes, setAssignedSubjectCodes] = useState<string[]>([]);
   const [sharedSchool, setSharedSchool] = useState<SharedSchool | null>(null);
   const [schoolMembers, setSchoolMembers] = useState<SchoolMember[]>([]);
+  const [schoolInvites, setSchoolInvites] = useState<SchoolInvite[]>([]);
   const [joinRequests, setJoinRequests] = useState<SchoolJoinRequest[]>([]);
   const [sharedAnnouncement, setSharedAnnouncement] = useState<SchoolAnnouncement | null>(null);
   const [dataLoading, setDataLoading] = useState(false);
@@ -136,13 +158,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setToasts((prev) => [...prev.slice(-2), { id, text, tone }]);
       window.setTimeout(() => {
         dismissToast(id);
-      }, 3600);
+      }, 3800);
     },
     [dismissToast]
   );
 
   const refreshMembership = useCallback(async () => {
     setMembershipTick((prev) => prev + 1);
+  }, []);
+
+  useEffect(() => {
+    // Capture invite token immediately on initial page load (even before Google sign-in)
+    captureInviteFromUrl();
   }, []);
 
   useEffect(() => {
@@ -169,6 +196,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setDutyLetters([]);
     setSharedSchool(null);
     setSchoolMembers([]);
+    setSchoolInvites([]);
     setJoinRequests([]);
     setSharedAnnouncement(null);
   }, []);
@@ -182,6 +210,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setSchoolId(null);
         setMembership(null);
         setServerRole('HEAD_OF_SCHOOL');
+        setServerRoles(['HEAD_OF_SCHOOL']);
+        setAssignedClassId('');
+        setAssignedStream('');
+        setAssignedSubjectCodes([]);
         setMembershipResolved(false);
         clearSchoolState();
         setDataLoading(false);
@@ -190,7 +222,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return unsubscribe;
   }, [clearSchoolState]);
 
-  // Step 1: Resolve which shared school workspace this verified Gmail belongs to
+  // Step 1: Redeem any pending direct invite link, then resolve which shared school this Gmail belongs to
   useEffect(() => {
     if (!authReady || !user) return;
     let active = true;
@@ -199,14 +231,102 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const resolve = async () => {
       const email = user.email;
-      const entry = email ? await lookupMySchoolMembership(email) : null;
+      let entry = email ? await lookupMySchoolMembership(email) : null;
+      if (!active) return;
+
+      // Auto-redeem direct invite link if present and user isn't already linked to a school
+      const pending = captureInviteFromUrl() || readPendingInvite();
+      if (pending && email && (!entry || entry.status !== 'ACTIVE')) {
+        try {
+          const res = await redeemSchoolInvite({
+            schoolId: pending.schoolId,
+            token: pending.token,
+            userUid: user.uid,
+            email,
+            displayName: user.displayName || email.split('@')[0] || 'Mwalimu',
+          });
+          if (res.ok) {
+            clearPendingInvite();
+            const label = formatRolesLabel(res.roles, getInitialLanguage());
+            notify(
+              getInitialLanguage() === 'SW'
+                ? `Umejiunga na ${res.schoolName} kama: ${label}`
+                : `Joined ${res.schoolName} as: ${label}`,
+              'success'
+            );
+            entry = await lookupMySchoolMembership(email);
+          } else if (res.reason === 'owner') {
+            clearPendingInvite();
+            notify(
+              getInitialLanguage() === 'SW'
+                ? 'Hii ni akaunti ya mmiliki wa shule. Fungua link hii kwa akaunti ya Gmail ya mwalimu.'
+                : 'This is the school owner account. Open this link with a teacher Gmail account.',
+              'info'
+            );
+          } else if (res.reason === 'already_member') {
+            clearPendingInvite();
+            notify(
+              getInitialLanguage() === 'SW'
+                ? 'Akaunti hii tayari imeunganishwa kwenye shule.'
+                : 'This Gmail account is already linked to a school.',
+              'info'
+            );
+          } else if (res.reason === 'revoked') {
+            clearPendingInvite();
+            notify(
+              getInitialLanguage() === 'SW'
+                ? 'Akaunti hii ilisitishwa na utawala. Wasiliana na Mkuu wa Shule au Taaluma akurejeshe.'
+                : 'This account was revoked. Contact your Head of School or Academic Master to restore access.',
+              'error'
+            );
+          } else if (res.reason === 'expired') {
+            clearPendingInvite();
+            notify(
+              getInitialLanguage() === 'SW'
+                ? 'Kiungo hiki cha mwaliko kimeisha muda au kimetumika tayari.'
+                : 'This invite link has expired or reached its usage limit.',
+              'error'
+            );
+          } else if (res.reason === 'not_found') {
+            clearPendingInvite();
+            notify(
+              getInitialLanguage() === 'SW'
+                ? 'Kiungo hiki cha mwaliko hakipo au kimezimwa.'
+                : 'This invite link is invalid or inactive.',
+              'error'
+            );
+          }
+        } catch (err) {
+          console.error('Invite redemption failed:', err);
+          notify(
+            getInitialLanguage() === 'SW'
+              ? 'Imeshindwa kutumia kiungo cha mwaliko. Hakikisha unatumia Gmail iliyothibitishwa na jaribu tena.'
+              : 'Could not redeem invite link. Ensure your Gmail is verified and try again.',
+            'error'
+          );
+        }
+      } else if (pending && entry && entry.status === 'ACTIVE') {
+        clearPendingInvite();
+        notify(
+          getInitialLanguage() === 'SW'
+            ? `Tayari umeunganishwa na ${entry.schoolName}.`
+            : `You are already connected to ${entry.schoolName}.`,
+          'info'
+        );
+      }
+
       if (!active) return;
 
       if (entry && entry.schoolId && entry.schoolId !== user.uid && entry.status === 'ACTIVE') {
+        const resolvedRoles = normalizeRoles(entry.role, entry.roles);
         setMembership(entry);
         setSchoolId(entry.schoolId);
-        setServerRole(entry.role);
-        setActiveRole(entry.role);
+        setServerRole(resolvedRoles[0] || entry.role);
+        setServerRoles(resolvedRoles);
+        setAssignedClassId(entry.assignedClassId || '');
+        setAssignedStream(entry.assignedStream || '');
+        setAssignedSubjectCodes(entry.assignedSubjectCodes || []);
+        setActiveRole(resolvedRoles[0] || entry.role);
         if (email) {
           void linkMemberUidIfNeeded(entry.schoolId, email, user.uid);
         }
@@ -214,6 +334,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setMembership(null);
         setSchoolId(user.uid);
         setServerRole('HEAD_OF_SCHOOL');
+        setServerRoles(['HEAD_OF_SCHOOL']);
+        setAssignedClassId('');
+        setAssignedStream('');
+        setAssignedSubjectCodes([]);
       }
       setMembershipResolved(true);
     };
@@ -222,17 +346,80 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => {
       active = false;
     };
-  }, [authReady, user?.uid, user?.email, membershipTick]);
+  }, [authReady, user?.uid, user?.email, user?.displayName, membershipTick, notify]);
 
-  // Step 2: Subscribe ONLY to collections allowed by the user's server-enforced role
+  // Step 1b: Keep a linked member's roles, scopes, and revocation status synced in real time
+  useEffect(() => {
+    if (!authReady || !user?.email || !membershipResolved || !schoolId || schoolId === user.uid) {
+      return;
+    }
+    const emailId = emailToMemberId(user.email);
+    const memberDocRef = doc(db, 'schools', schoolId, 'members', emailId);
+    const unsub = onSnapshot(
+      memberDocRef,
+      (snap) => {
+        if (!snap.exists()) {
+          // Member was removed by Head/Academic
+          setMembership(null);
+          setSchoolId(user.uid);
+          setServerRole('HEAD_OF_SCHOOL');
+          setServerRoles(['HEAD_OF_SCHOOL']);
+          setAssignedClassId('');
+          setAssignedStream('');
+          setAssignedSubjectCodes([]);
+          notify(
+            getInitialLanguage() === 'SW'
+              ? 'Umeondolewa kwenye mfumo wa pamoja wa shule.'
+              : 'You have been removed from the shared school workspace.',
+            'info'
+          );
+          return;
+        }
+        const data = snap.data() as Omit<SchoolMember, 'id'>;
+        if (data.status !== 'ACTIVE') {
+          setMembership(null);
+          setSchoolId(user.uid);
+          setServerRole('HEAD_OF_SCHOOL');
+          setServerRoles(['HEAD_OF_SCHOOL']);
+          setAssignedClassId('');
+          setAssignedStream('');
+          setAssignedSubjectCodes([]);
+          notify(
+            getInitialLanguage() === 'SW'
+              ? 'Ufikiaji wako umesitishwa na utawala wa shule.'
+              : 'Your access has been revoked by school administration.',
+            'info'
+          );
+          return;
+        }
+        const nextRoles = normalizeRoles(data.role, data.roles);
+        setServerRole(nextRoles[0] || data.role);
+        setServerRoles(nextRoles);
+        setAssignedClassId(data.assignedClassId || '');
+        setAssignedStream(data.assignedStream || '');
+        setAssignedSubjectCodes(data.assignedSubjectCodes || []);
+        setActiveRole(nextRoles[0] || data.role);
+      },
+      (err) => {
+        console.warn('own membership listener warning:', err);
+      }
+    );
+    return unsub;
+  }, [authReady, user?.uid, user?.email, membershipResolved, schoolId, notify]);
+
+  // Step 2: Subscribe ONLY to collections allowed by the user's server-enforced role(s)
   useEffect(() => {
     if (!authReady || !user || !membershipResolved || !schoolId) return;
 
     const ownerMode = schoolId === user.uid;
-    const isAdmin = ownerMode || serverRole === 'HEAD_OF_SCHOOL' || serverRole === 'ACADEMIC';
-    const isClassTeacherOrAdmin = isAdmin || serverRole === 'CLASS_TEACHER';
-    const isTeachingStaffOrAdmin =
-      isAdmin || serverRole === 'CLASS_TEACHER' || serverRole === 'SUBJECT_TEACHER';
+    const isAdmin = ownerMode || isAdminRoles(serverRoles);
+    const hasClassRole = isAdmin || serverRoles.includes('CLASS_TEACHER');
+    const hasSubjectRole = isAdmin || serverRoles.includes('SUBJECT_TEACHER');
+    const hasParentRole = serverRoles.includes('PARENT_STUDENT');
+    const isTeachingStaffOrAdmin = hasClassRole || hasSubjectRole;
+    const needsSubjects = isAdmin || hasSubjectRole || hasParentRole;
+    const needsExams = isAdmin || hasSubjectRole || hasParentRole;
+    const needsTimetable = isAdmin || hasParentRole;
 
     setDataLoading(true);
     clearSchoolState();
@@ -240,7 +427,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const initialLoaded = {
       profile: false,
       classes: false,
-      subjects: false,
+      subjects: !needsSubjects,
       students: false,
       teachers: !isTeachingStaffOrAdmin,
     };
@@ -319,22 +506,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       );
     }
 
-    const subjectsPath = `users/${schoolId}/subjects`;
-    unsubs.push(
-      onSnapshot(
-        query(collection(db, 'users', schoolId, 'subjects'), orderBy('name'), limit(300)),
-        (snap) => {
-          setSubjects(
-            snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Subject, 'id'>) }))
-          );
-          markLoaded('subjects');
-        },
-        (error) => {
-          markLoaded('subjects');
-          handleFirestoreError(error, OperationType.LIST, subjectsPath);
-        }
-      )
-    );
+    if (needsSubjects) {
+      const subjectsPath = `users/${schoolId}/subjects`;
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, 'users', schoolId, 'subjects'), orderBy('name'), limit(300)),
+          (snap) => {
+            setSubjects(
+              snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Subject, 'id'>) }))
+            );
+            markLoaded('subjects');
+          },
+          (error) => {
+            markLoaded('subjects');
+            handleFirestoreError(error, OperationType.LIST, subjectsPath);
+          }
+        )
+      );
+    }
 
     const studentsPath = `users/${schoolId}/students`;
     unsubs.push(
@@ -353,7 +542,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       )
     );
 
-    if (isClassTeacherOrAdmin) {
+    if (hasClassRole) {
       const attendancePath = `users/${schoolId}/attendance`;
       unsubs.push(
         onSnapshot(
@@ -370,50 +559,54 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       );
     }
 
-    const timetablePath = `users/${schoolId}/timetable`;
-    unsubs.push(
-      onSnapshot(
-        query(collection(db, 'users', schoolId, 'timetable'), limit(600)),
-        (snap) => {
-          setTimetableSlots(
-            snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<TimetableSlot, 'id'>) }))
-          );
-        },
-        (error) => {
-          handleFirestoreError(error, OperationType.LIST, timetablePath);
-        }
-      )
-    );
+    if (needsTimetable) {
+      const timetablePath = `users/${schoolId}/timetable`;
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, 'users', schoolId, 'timetable'), limit(600)),
+          (snap) => {
+            setTimetableSlots(
+              snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<TimetableSlot, 'id'>) }))
+            );
+          },
+          (error) => {
+            handleFirestoreError(error, OperationType.LIST, timetablePath);
+          }
+        )
+      );
+    }
 
-    const examsPath = `users/${schoolId}/exams`;
-    unsubs.push(
-      onSnapshot(
-        query(collection(db, 'users', schoolId, 'exams'), orderBy('createdAt', 'desc'), limit(200)),
-        (snap) => {
-          setExams(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Exam, 'id'>) })));
-        },
-        (error) => {
-          handleFirestoreError(error, OperationType.LIST, examsPath);
-        }
-      )
-    );
+    if (needsExams) {
+      const examsPath = `users/${schoolId}/exams`;
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, 'users', schoolId, 'exams'), orderBy('createdAt', 'desc'), limit(200)),
+          (snap) => {
+            setExams(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Exam, 'id'>) })));
+          },
+          (error) => {
+            handleFirestoreError(error, OperationType.LIST, examsPath);
+          }
+        )
+      );
 
-    const resultsPath = `users/${schoolId}/examResults`;
-    unsubs.push(
-      onSnapshot(
-        query(collection(db, 'users', schoolId, 'examResults'), limit(2000)),
-        (snap) => {
-          setExamResults(
-            snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ExamResult, 'id'>) }))
-          );
-        },
-        (error) => {
-          handleFirestoreError(error, OperationType.LIST, resultsPath);
-        }
-      )
-    );
+      const resultsPath = `users/${schoolId}/examResults`;
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, 'users', schoolId, 'examResults'), limit(2000)),
+          (snap) => {
+            setExamResults(
+              snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ExamResult, 'id'>) }))
+            );
+          },
+          (error) => {
+            handleFirestoreError(error, OperationType.LIST, resultsPath);
+          }
+        )
+      );
+    }
 
-    if (isClassTeacherOrAdmin) {
+    if (hasClassRole) {
       const smsPath = `users/${schoolId}/smsLogs`;
       unsubs.push(
         onSnapshot(
@@ -459,7 +652,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         )
       );
 
-      // Shared school collaboration header, members, and pending join requests
       unsubs.push(
         onSnapshot(
           doc(db, 'schools', schoolId),
@@ -485,6 +677,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           },
           (error) => {
             console.warn('schoolMembers listener warning:', error);
+          }
+        )
+      );
+
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, 'schools', schoolId, 'invites'), limit(100)),
+          (snap) => {
+            const list = snap.docs.map((d) => ({
+              id: d.id,
+              ...(d.data() as Omit<SchoolInvite, 'id'>),
+            }));
+            setSchoolInvites(list);
+          },
+          (error) => {
+            console.warn('schoolInvites listener warning:', error);
           }
         )
       );
@@ -549,7 +757,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         unsub();
       }
     };
-  }, [authReady, user?.uid, membershipResolved, schoolId, serverRole, clearSchoolState]);
+  }, [authReady, user?.uid, membershipResolved, schoolId, serverRoles.join(','), clearSchoolState]);
 
   const isSchoolOwner = Boolean(user?.uid && schoolId === user.uid);
 
@@ -571,7 +779,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setLanguageState(nextLang);
       const canEditSchool =
         Boolean(user?.uid && schoolId) &&
-        (schoolId === user?.uid || serverRole === 'HEAD_OF_SCHOOL' || serverRole === 'ACADEMIC');
+        (schoolId === user?.uid || isAdminRoles(serverRoles));
       if (canEditSchool && schoolId && profile) {
         try {
           await updateUserLanguage(schoolId, nextLang);
@@ -580,7 +788,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
       }
     },
-    [user?.uid, schoolId, serverRole, profile]
+    [user?.uid, schoolId, serverRoles, profile]
   );
 
   const t = useMemo(() => TRANSLATIONS[language], [language]);
@@ -592,8 +800,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       isSchoolOwner,
       membership,
       serverRole,
+      serverRoles,
+      assignedClassId,
+      assignedStream,
+      assignedSubjectCodes,
       sharedSchool,
       schoolMembers,
+      schoolInvites,
       joinRequests,
       sharedAnnouncement,
       refreshMembership,
@@ -626,8 +839,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       isSchoolOwner,
       membership,
       serverRole,
+      serverRoles,
+      assignedClassId,
+      assignedStream,
+      assignedSubjectCodes,
       sharedSchool,
       schoolMembers,
+      schoolInvites,
       joinRequests,
       sharedAnnouncement,
       refreshMembership,

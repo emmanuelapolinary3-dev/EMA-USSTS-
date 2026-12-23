@@ -290,7 +290,7 @@
     },
     "SchoolMember": {
       "title": "SchoolMember",
-      "description": "Authorized member email and server-enforced RBAC role within a school.",
+      "description": "Authorized member email and server-enforced multi-role RBAC scope within a school.",
       "type": "object",
       "properties": {
         "schoolId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -298,9 +298,13 @@
         "email": { "type": "string", "maxLength": 120 },
         "displayName": { "type": "string", "maxLength": 80 },
         "role": { "type": "string", "enum": ["HEAD_OF_SCHOOL", "ACADEMIC", "CLASS_TEACHER", "SUBJECT_TEACHER", "PARENT_STUDENT"] },
+        "roles": { "type": "array" },
         "status": { "type": "string", "enum": ["ACTIVE", "REVOKED"] },
         "memberUid": { "type": "string", "maxLength": 128 },
         "assignedClassId": { "type": "string", "maxLength": 128 },
+        "assignedStream": { "type": "string", "maxLength": 20 },
+        "assignedSubjectCodes": { "type": "array" },
+        "inviteToken": { "type": "string", "maxLength": 64, "pattern": "^[A-Za-z0-9]+$" },
         "addedByUid": { "type": "string", "maxLength": 128 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -318,10 +322,38 @@
         "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "schoolName": { "type": "string", "maxLength": 100 },
         "role": { "type": "string", "enum": ["HEAD_OF_SCHOOL", "ACADEMIC", "CLASS_TEACHER", "SUBJECT_TEACHER", "PARENT_STUDENT"] },
+        "roles": { "type": "array" },
+        "assignedClassId": { "type": "string", "maxLength": 128 },
+        "assignedStream": { "type": "string", "maxLength": 20 },
+        "assignedSubjectCodes": { "type": "array" },
         "status": { "type": "string", "enum": ["ACTIVE", "REVOKED"] },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["emailId", "email", "schoolId", "ownerUid", "schoolName", "role", "status", "updatedAt"]
+    },
+    "SchoolInvite": {
+      "title": "SchoolInvite",
+      "description": "High-entropy single-use or limited-use direct invite token with pre-assigned roles and class/subject scopes (zero PII).",
+      "type": "object",
+      "properties": {
+        "token": { "type": "string", "maxLength": 64, "pattern": "^[A-Za-z0-9]+$" },
+        "schoolId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "schoolName": { "type": "string", "maxLength": 100 },
+        "label": { "type": "string", "maxLength": 80 },
+        "role": { "type": "string", "enum": ["ACADEMIC", "CLASS_TEACHER", "SUBJECT_TEACHER", "PARENT_STUDENT"] },
+        "roles": { "type": "array" },
+        "assignedClassId": { "type": "string", "maxLength": 128 },
+        "assignedStream": { "type": "string", "maxLength": 20 },
+        "assignedSubjectCodes": { "type": "array" },
+        "maxUses": { "type": "integer" },
+        "usedCount": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["token", "schoolId", "ownerUid", "schoolName", "label", "role", "roles", "assignedClassId", "assignedStream", "assignedSubjectCodes", "maxUses", "usedCount", "active", "createdByUid", "createdAt", "updatedAt"]
     },
     "SchoolCodeLookup": {
       "title": "SchoolCodeLookup",
@@ -369,7 +401,8 @@
     "/users/{schoolId}/dutyLetters/{letterId}": { "schema": { "$ref": "#/entities/DutyLetter" }, "description": "Teacher duty appointment letters." },
     "/users/{schoolId}/announcements/{announcementId}": { "schema": { "$ref": "#/entities/SharedAnnouncement" }, "description": "Shared school dashboard announcements." },
     "/schools/{schoolId}": { "schema": { "$ref": "#/entities/SharedSchool" }, "description": "Shared school workspace header." },
-    "/schools/{schoolId}/members/{emailId}": { "schema": { "$ref": "#/entities/SchoolMember" }, "description": "Approved member email allow-list and RBAC roles." },
+    "/schools/{schoolId}/members/{emailId}": { "schema": { "$ref": "#/entities/SchoolMember" }, "description": "Approved member email allow-list and multi-role RBAC scopes." },
+    "/schools/{schoolId}/invites/{token}": { "schema": { "$ref": "#/entities/SchoolInvite" }, "description": "Limited-use direct teacher invite links with zero PII." },
     "/schools/{schoolId}/joinRequests/{emailId}": { "schema": { "$ref": "#/entities/SchoolJoinRequest" }, "description": "Pending join requests submitted via school code." },
     "/memberDirectory/{emailId}": { "schema": { "$ref": "#/entities/MemberDirectoryEntry" }, "description": "Private email-to-school pointer for verified users." },
     "/schoolCodes/{joinCode}": { "schema": { "$ref": "#/entities/SchoolCodeLookup" }, "description": "Join code lookup with zero PII." }

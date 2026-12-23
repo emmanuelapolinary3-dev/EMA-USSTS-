@@ -5,8 +5,8 @@ import { PWAInstallButton } from './PWAControls';
 import { RouteIconBadge, ROUTE_ICON_MAP } from './AppIconBadge';
 import { resolveSchoolLogoSrc } from '../lib/imageUtils';
 import {
-  ROLE_META,
-  canAccessRoute,
+  canRolesAccessRoute,
+  formatRolesLabel,
   isLockedPortal,
   isPortalUnlocked,
   subscribeAccessChange,
@@ -60,6 +60,7 @@ interface AppShellProps {
   onNavigate: (route: AppRoute) => void;
   pageTitle: string;
   activeRole: AccessRole;
+  activeRoles?: AccessRole[];
   onOpenRoleSwitcher?: () => void;
   children: React.ReactNode;
 }
@@ -69,6 +70,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   onNavigate,
   pageTitle,
   activeRole,
+  activeRoles,
   onOpenRoleSwitcher,
   children,
 }) => {
@@ -86,6 +88,8 @@ export const AppShell: React.FC<AppShellProps> = ({
     examBudgets,
     dutyLetters,
   } = useApp();
+  const effectiveRoles = activeRoles && activeRoles.length > 0 ? activeRoles : [activeRole];
+  const roleLabel = formatRolesLabel(effectiveRoles, language);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [, setLockTick] = useState(0);
 
@@ -108,7 +112,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   };
 
   const renderNavSection = (title: string, items: NavItem[], muted = false) => {
-    const visibleItems = items.filter((item) => canAccessRoute(activeRole, item.route));
+    const visibleItems = items.filter((item) => canRolesAccessRoute(effectiveRoles, item.route));
     if (visibleItems.length === 0) return null;
     return (
       <div className="mb-5 md:mb-6">
@@ -225,7 +229,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 {language === 'SW' ? 'Wajibu' : 'Role'}
               </div>
               <div className="text-xs font-bold text-[#0F4C5C] truncate mt-0.5">
-                {language === 'SW' ? ROLE_META[activeRole].sw : ROLE_META[activeRole].en}
+                {roleLabel}
               </div>
             </div>
           </button>
@@ -237,7 +241,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 {language === 'SW' ? 'Wajibu Wako' : 'Your Role'}
               </div>
               <div className="text-xs font-bold text-[#0F4C5C] truncate mt-0.5">
-                {language === 'SW' ? ROLE_META[activeRole].sw : ROLE_META[activeRole].en}
+                {roleLabel}
               </div>
             </div>
           </div>
@@ -414,10 +418,10 @@ export const AppShell: React.FC<AppShellProps> = ({
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation (filtered by active role, compact 58px) */}
+      {/* Mobile Bottom Navigation (filtered by active role(s), compact 58px) */}
       {(() => {
         const visibleTabs = MOBILE_BOTTOM_TABS.filter((item) =>
-          canAccessRoute(activeRole, item.route)
+          canRolesAccessRoute(effectiveRoles, item.route)
         );
         const colClass =
           visibleTabs.length <= 2

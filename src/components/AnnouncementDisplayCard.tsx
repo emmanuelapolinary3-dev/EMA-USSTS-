@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Megaphone, Maximize2, Upload } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
+import { isAdminRoles } from '../lib/accessControl';
 import { Modal } from './Modal';
 import {
   getAnnouncement,
@@ -48,7 +49,7 @@ const CATEGORY_META: Record<
 export const AnnouncementDisplayCard: React.FC<AnnouncementDisplayCardProps> = ({
   onNavigate,
 }) => {
-  const { user, schoolId, sharedAnnouncement, serverRole, isSchoolOwner, language, t } = useApp();
+  const { user, schoolId, sharedAnnouncement, serverRoles, isSchoolOwner, language, t } = useApp();
   const isSw = language === 'SW';
 
   const [localAnnouncement, setLocalAnnouncement] = useState<SchoolAnnouncement | null>(null);
@@ -76,7 +77,7 @@ export const AnnouncementDisplayCard: React.FC<AnnouncementDisplayCardProps> = (
   }, [effectiveOwnerKey]);
 
   const announcement = sharedAnnouncement || localAnnouncement;
-  const isAdmin = isSchoolOwner || serverRole === 'HEAD_OF_SCHOOL' || serverRole === 'ACADEMIC';
+  const isAdmin = isSchoolOwner || isAdminRoles(serverRoles);
   const canOpenAcademic = isAdmin && canAccessRoute(getActiveRole(), 'academic-portal');
 
   if (!loaded && !sharedAnnouncement) return null;

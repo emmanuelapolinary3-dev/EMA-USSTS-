@@ -45,7 +45,7 @@ export const ExamBudgetPage: React.FC<ExamBudgetPageProps> = ({
   onNavigate,
   onOpenPaymentsForBudget,
 }) => {
-  const { user, profile, language, classes, subjects, teachers, examBudgets, t, notify } = useApp();
+  const { schoolId, profile, language, classes, subjects, teachers, examBudgets, t, notify } = useApp();
   const pt = PHASE_C_TRANSLATIONS[language].budget;
 
   const [selectedId, setSelectedId] = useState<string>(() => examBudgets[0]?.id || '');
@@ -258,7 +258,7 @@ export const ExamBudgetPage: React.FC<ExamBudgetPageProps> = ({
 
   const handleSaveBudget = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user?.uid) return;
+    if (!schoolId) return;
     const cleanTitle = examTitle.trim();
     if (!cleanTitle) {
       notify(pt.validationTitle, 'error');
@@ -303,11 +303,11 @@ export const ExamBudgetPage: React.FC<ExamBudgetPageProps> = ({
         grandTotal: liveTotals.grandTotal,
       };
       if (editingBudget) {
-        await updateExamBudget(user.uid, editingBudget.id, payload);
+        await updateExamBudget(schoolId, editingBudget.id, payload);
         setSelectedId(editingBudget.id);
         notify(t.common.updatedSuccess);
       } else {
-        const newId = await createExamBudget(user.uid, payload);
+        const newId = await createExamBudget(schoolId, payload);
         if (newId) setSelectedId(newId);
         notify(t.common.createdSuccess);
       }
@@ -321,10 +321,10 @@ export const ExamBudgetPage: React.FC<ExamBudgetPageProps> = ({
   };
 
   const handleConfirmDelete = async () => {
-    if (!user?.uid || !deleteTarget) return;
+    if (!schoolId || !deleteTarget) return;
     setDeleting(true);
     try {
-      await deleteExamBudget(user.uid, deleteTarget.id);
+      await deleteExamBudget(schoolId, deleteTarget.id);
       setDeleteTarget(null);
       notify(t.common.deletedSuccess);
     } catch (error) {

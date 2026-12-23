@@ -29,7 +29,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { PrintHeader } from '../components/PrintHeader';
 
 export const TeachersPage: React.FC = () => {
-  const { user, profile, language, classes, teachers, t, notify } = useApp();
+  const { schoolId, profile, language, classes, teachers, t, notify } = useApp();
 
   const [tab, setTab] = useState<'directory' | 'duty'>('directory');
   const [search, setSearch] = useState('');
@@ -119,7 +119,7 @@ export const TeachersPage: React.FC = () => {
 
   const handleSaveTeacher = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user?.uid) return;
+    if (!schoolId) return;
     if (!fullName.trim() || fullName.trim().length > FIELD_LIMITS.teacherFullName) {
       notify(t.teachers.validationName, 'error');
       return;
@@ -151,10 +151,10 @@ export const TeachersPage: React.FC = () => {
         dutyEndDate: role === 'TEACHER_ON_DUTY' ? dutyEndDate || undefined : dutyEndDate || undefined,
       };
       if (editing) {
-        await updateTeacher(user.uid, editing.id, payload);
+        await updateTeacher(schoolId, editing.id, payload);
         notify(t.common.updatedSuccess);
       } else {
-        await createTeacher(user.uid, payload);
+        await createTeacher(schoolId, payload);
         notify(t.common.createdSuccess);
       }
       setFormOpen(false);
@@ -176,7 +176,7 @@ export const TeachersPage: React.FC = () => {
 
   const handleAssignDuty = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user?.uid || !pickedTeacherId) return;
+    if (!schoolId || !pickedTeacherId) return;
     // Double-check against duplicates
     if (!eligibleForDuty.some((tr) => tr.id === pickedTeacherId)) {
       notify(t.common.errorGeneric, 'error');
@@ -189,7 +189,7 @@ export const TeachersPage: React.FC = () => {
 
     setAssigningDuty(true);
     try {
-      await assignTeacherToDuty(user.uid, pickedTeacherId, pickerStartDate, pickerEndDate);
+      await assignTeacherToDuty(schoolId, pickedTeacherId, pickerStartDate, pickerEndDate);
       setDutyPickerOpen(false);
       notify(t.teachers.addedToDutySuccess);
     } catch (error) {
@@ -201,10 +201,10 @@ export const TeachersPage: React.FC = () => {
   };
 
   const handleConfirmRemoveDuty = async () => {
-    if (!user?.uid || !removeDutyTarget) return;
+    if (!schoolId || !removeDutyTarget) return;
     setBusy(true);
     try {
-      await removeTeacherFromDuty(user.uid, removeDutyTarget.id);
+      await removeTeacherFromDuty(schoolId, removeDutyTarget.id);
       setRemoveDutyTarget(null);
       notify(t.teachers.removedFromDutySuccess);
     } catch (error) {
@@ -216,10 +216,10 @@ export const TeachersPage: React.FC = () => {
   };
 
   const handleConfirmDelete = async () => {
-    if (!user?.uid || !deleteTarget) return;
+    if (!schoolId || !deleteTarget) return;
     setBusy(true);
     try {
-      await deleteTeacher(user.uid, deleteTarget.id);
+      await deleteTeacher(schoolId, deleteTarget.id);
       setDeleteTarget(null);
       notify(t.common.deletedSuccess);
     } catch (error) {

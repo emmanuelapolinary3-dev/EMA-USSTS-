@@ -27,7 +27,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 type SmsTab = 'results' | 'general' | 'settings' | 'history';
 
 export const ParentSmsPage: React.FC = () => {
-  const { user, profile, language, classes, students, exams, examResults, smsLogs, notify } =
+  const { schoolId, profile, language, classes, students, exams, examResults, smsLogs, notify } =
     useApp();
   const pt = PHASE_B_TRANSLATIONS[language].sms;
 
@@ -128,13 +128,13 @@ export const ParentSmsPage: React.FC = () => {
     message: string;
     smsType: 'RESULT_REPORT' | 'GENERAL';
   }) => {
-    if (!user?.uid) return;
+    if (!schoolId) return;
     if (!openNativeSms(params.phone, params.message)) {
       notify(pt.noPhoneWarning, 'error');
       return;
     }
     try {
-      await createSmsLog(user.uid, {
+      await createSmsLog(schoolId, {
         recipientName: params.name,
         recipientPhone: params.phone,
         message: params.message,
@@ -160,7 +160,7 @@ export const ParentSmsPage: React.FC = () => {
     message: string;
     smsType: 'RESULT_REPORT' | 'GENERAL';
   }) => {
-    if (!user?.uid) return;
+    if (!schoolId) return;
     if (!ehubReady) {
       notify(pt.ehubMissingConfig, 'error');
       setTab('settings');
@@ -179,7 +179,7 @@ export const ParentSmsPage: React.FC = () => {
         notify(res.error || 'SMS failed', 'error');
         return;
       }
-      await createSmsLog(user.uid, {
+      await createSmsLog(schoolId, {
         recipientName: params.name,
         recipientPhone: params.phone,
         message: params.message,
@@ -193,7 +193,7 @@ export const ParentSmsPage: React.FC = () => {
   };
 
   const handleBulkSendResults = async () => {
-    if (!user?.uid || !selectedExam) return;
+    if (!schoolId || !selectedExam) return;
     if (!ehubReady) {
       notify(pt.ehubMissingConfig, 'error');
       setTab('settings');
@@ -219,7 +219,7 @@ export const ParentSmsPage: React.FC = () => {
         });
         if (res.ok) {
           sent++;
-          await createSmsLog(user.uid, {
+          await createSmsLog(schoolId, {
             recipientName: r.studentName,
             recipientPhone: phone,
             message,
@@ -240,7 +240,7 @@ export const ParentSmsPage: React.FC = () => {
   };
 
   const handleBulkSendGeneral = async () => {
-    if (!user?.uid || !generalMessage.trim()) return;
+    if (!schoolId || !generalMessage.trim()) return;
     if (!ehubReady) {
       notify(pt.ehubMissingConfig, 'error');
       setTab('settings');
@@ -264,7 +264,7 @@ export const ParentSmsPage: React.FC = () => {
         });
         if (res.ok) {
           sent++;
-          await createSmsLog(user.uid, {
+          await createSmsLog(schoolId, {
             recipientName: st.fullName,
             recipientPhone: phone,
             message: msg,
@@ -307,10 +307,10 @@ export const ParentSmsPage: React.FC = () => {
   };
 
   const handleDeleteLog = async () => {
-    if (!user?.uid || !deleteLogTarget) return;
+    if (!schoolId || !deleteLogTarget) return;
     setDeletingLog(true);
     try {
-      await deleteSmsLog(user.uid, deleteLogTarget.id);
+      await deleteSmsLog(schoolId, deleteLogTarget.id);
       setDeleteLogTarget(null);
       notify(language === 'SW' ? 'Imefutwa.' : 'Deleted.');
     } catch (error) {

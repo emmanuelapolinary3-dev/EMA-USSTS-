@@ -1,10 +1,10 @@
 /**
  * Phase 0 Security Test Matrix — EMA (USSTS) Shared School Workspace
- * Documents and verifies all 12 "Dirty Dozen" adversarial scenarios against firestore.rules.
+ * Documents all 20 adversarial scenarios enforced by firestore.rules.
  * Run against the Firebase Local Emulator Suite when @firebase/rules-unit-testing is installed.
  */
 
-export const DIRTY_DOZEN_CASES = [
+export const ADVERSARIAL_SECURITY_CASES = [
   {
     id: 1,
     name: 'Unverified admin email spoof',
@@ -62,10 +62,10 @@ export const DIRTY_DOZEN_CASES = [
   },
   {
     id: 9,
-    name: 'Academic escalating role to HEAD_OF_SCHOOL',
+    name: 'Academic escalating role to HEAD_OF_SCHOOL via roles array',
     operation: 'UPDATE /schools/{schoolId}/members/academic_gmail_com',
     role: 'ACADEMIC',
-    payload: { role: 'HEAD_OF_SCHOOL' },
+    payload: { role: 'ACADEMIC', roles: ['ACADEMIC', 'HEAD_OF_SCHOOL'] },
     expected: 'PERMISSION_DENIED',
   },
   {
@@ -88,4 +88,64 @@ export const DIRTY_DOZEN_CASES = [
     payload: { createdAt: '2020-01-01T00:00:00Z' },
     expected: 'PERMISSION_DENIED',
   },
+  {
+    id: 13,
+    name: 'Invite role escalation during redemption',
+    operation: 'CREATE /schools/{schoolId}/members/teacher_gmail_com',
+    payload: { inviteToken: 'ValidToken123456789012345678', role: 'ACADEMIC', roles: ['ACADEMIC'] },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 14,
+    name: 'Invite replay after maxUses reached',
+    operation: 'UPDATE /schools/{schoolId}/invites/ValidToken123456789012345678',
+    payload: { usedCount: 2, active: false },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 15,
+    name: 'HEAD_OF_SCHOOL granted via shareable invite link',
+    operation: 'CREATE /schools/{schoolId}/invites/HeadToken1234567890123456789',
+    payload: { role: 'HEAD_OF_SCHOOL', roles: ['HEAD_OF_SCHOOL'] },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 16,
+    name: 'Academic deleting a HEAD_OF_SCHOOL member',
+    operation: 'DELETE /schools/{schoolId}/members/head_gmail_com',
+    role: 'ACADEMIC',
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 17,
+    name: 'Class teacher writing attendance for unassigned class',
+    operation: 'CREATE /users/{schoolId}/attendance/a1',
+    role: 'CLASS_TEACHER',
+    payload: { classId: 'other_class_id', stream: 'B' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 18,
+    name: 'Subject teacher publishing an exam',
+    operation: 'UPDATE /users/{schoolId}/exams/e1',
+    role: 'SUBJECT_TEACHER',
+    payload: { status: 'PUBLISHED' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 19,
+    name: 'SVG XSS payload in announcement image',
+    operation: 'UPDATE /users/{schoolId}/announcements/active',
+    payload: { imageDataUrl: 'data:image/svg+xml;base64,PHN2Zy8+' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 20,
+    name: 'Revoked member bypassing revocation with old invite',
+    operation: 'CREATE /memberDirectory/revoked_gmail_com',
+    payload: { status: 'ACTIVE' },
+    expected: 'PERMISSION_DENIED',
+  },
 ] as const;
+
+export const DIRTY_DOZEN_CASES = ADVERSARIAL_SECURITY_CASES;

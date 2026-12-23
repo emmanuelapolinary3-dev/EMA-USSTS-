@@ -21,7 +21,7 @@ import { Modal } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 
 export const TimetablePage: React.FC = () => {
-  const { user, language, classes, subjects, teachers, timetableSlots, notify } = useApp();
+  const { schoolId, language, classes, subjects, teachers, timetableSlots, notify } = useApp();
   const pt = PHASE_B_TRANSLATIONS[language].timetable;
 
   const [classId, setClassId] = useState<string>(() => classes[0]?.id || '');
@@ -110,7 +110,7 @@ export const TimetablePage: React.FC = () => {
 
   const handleSaveSlot = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user?.uid || !selectedClass) return;
+    if (!schoolId || !selectedClass) return;
     const sub = subjects.find((s) => s.id === subjectId);
     const tr = teachers.find((t) => t.id === teacherId);
     const periodMeta = STANDARD_PERIODS.find((p) => p.periodNumber === periodNumber) || STANDARD_PERIODS[0];
@@ -140,9 +140,9 @@ export const TimetablePage: React.FC = () => {
         room: room.trim() || undefined,
       };
       if (editingSlot) {
-        await updateTimetableSlot(user.uid, editingSlot.id, payload);
+        await updateTimetableSlot(schoolId, editingSlot.id, payload);
       } else {
-        await createTimetableSlot(user.uid, payload);
+        await createTimetableSlot(schoolId, payload);
       }
       setSlotModalOpen(false);
       notify(language === 'SW' ? 'Kipindi kimehifadhiwa.' : 'Period saved.');
@@ -155,10 +155,10 @@ export const TimetablePage: React.FC = () => {
   };
 
   const handleConfirmDeleteSlot = async () => {
-    if (!user?.uid || !deleteTarget) return;
+    if (!schoolId || !deleteTarget) return;
     setBusy(true);
     try {
-      await deleteTimetableSlot(user.uid, deleteTarget.id);
+      await deleteTimetableSlot(schoolId, deleteTarget.id);
       setDeleteTarget(null);
       setSlotModalOpen(false);
       notify(language === 'SW' ? 'Kipindi kimefutwa.' : 'Period deleted.');
@@ -171,7 +171,7 @@ export const TimetablePage: React.FC = () => {
   };
 
   const handleAutoGenerate = async () => {
-    if (!user?.uid || !selectedClass || !canBuild) return;
+    if (!schoolId || !selectedClass || !canBuild) return;
     setBusy(true);
     try {
       const existingIds = classSlots.map((s) => s.id);
@@ -231,7 +231,7 @@ export const TimetablePage: React.FC = () => {
         }
       }
 
-      const count = await replaceClassTimetable(user.uid, existingIds, newSlots);
+      const count = await replaceClassTimetable(schoolId, existingIds, newSlots);
       setAutoGenConfirm(false);
       notify(`${pt.generatedSuccess} ${count}`);
     } catch (error) {

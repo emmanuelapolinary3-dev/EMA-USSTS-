@@ -11,6 +11,7 @@ import {
   FolderOpen,
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
+import { isAdminRoles } from '../lib/accessControl';
 import { PHASE_B_TRANSLATIONS } from '../i18n/phaseBTranslations';
 import {
   createAttendanceRecord,
@@ -39,14 +40,46 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 const todayKey = () => new Date().toISOString().slice(0, 10);
 
 export const AttendancePage: React.FC = () => {
-  const { user, profile, language, classes, students, attendanceRecords, notify } = useApp();
+  const {
+    schoolId,
+    isSchoolOwner,
+    serverRoles,
+    assignedClassId,
+    assignedStream,
+    profile,
+    language,
+    classes,
+    students,
+    attendanceRecords,
+    notify,
+  } = useApp();
+  const isAdmin = isSchoolOwner || isAdminRoles(serverRoles);
+  const classLocked = !isAdmin && Boolean(assignedClassId);
+  const streamLocked = !isAdmin && Boolean(assignedStream);
+  const visibleClasses = useMemo(
+    () => (classLocked ? classes.filter((c) => c.id === assignedClassId) : classes),
+    [classes, classLocked, assignedClassId]
+  );
+  const visibleHistoryRecords = useMemo(
+    () =>
+      classLocked
+        ? attendanceRecords.filter(
+            (r) =>
+              r.classId === assignedClassId &&
+              (!streamLocked || (r.stream || '') === assignedStream)
+          )
+        : attendanceRecords,
+    [attendanceRecords, classLocked, assignedClassId, streamLocked, assignedStream]
+  );
   const pt = PHASE_B_TRANSLATIONS[language].attendance;
   const ptSms = PHASE_B_TRANSLATIONS[language].sms;
 
   const [tab, setTab] = useState<'take' | 'history'>('take');
   const [dateKey, setDateKey] = useState<string>(todayKey);
-  const [classId, setClassId] = useState<string>(() => classes[0]?.id || '');
-  const [stream, setStream] = useState<string>('');
+  const [classId, setClassId] = useState<string>(() =>
+    classLocked ? assignedClassId : classes[0]?.id || ''
+  );
+  const [stream, setStream] = useState<string>(() => (streamLocked ? assignedStream : ''));
   const [attendanceType, setAttendanceType] = useState<AttendanceType>('CLASS_MORNING');
   const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
   const [statuses, setStatuses] = useState<Record<string, AttendanceStatus>>({});
@@ -61,14 +94,22 @@ export const AttendancePage: React.FC = () => {
   const [sendingId, setSendingId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!classId && classes.length > 0) {
-      setClassId(classes[0].id);
+    if (classLocked && classId !== assignedClassId) {
+      setClassId(assignedClassId);
+    } else if (!classId && visibleClasses.length > 0) {
+      setClassId(visibleClasses[0].id);
     }
-  }, [classes, classId]);
+  }, [visibleClasses, classId, classLocked, assignedClassId]);
+
+  useEffect(() => {
+    if (streamLocked && stream !== assignedStream) {
+      setStream(assignedStream);
+    }
+  }, [streamLocked, assignedStream, stream]);
 
   const selectedClass = useMemo(
-    () => classes.find((c) => c.id === classId) || null,
-    [classes, classId]
+    () => visibleClasses.find((c) => c.id === classId) || null,
+    [visibleClasses, classId]
   );
 
   const classStreams = useMemo(() => {
@@ -131,7 +172,7 @@ export const AttendancePage: React.FC = () => {
   };
 
   const handleSave = async () => {
-    if (!user?.uid || !selectedClass || classStudents.length === 0) return;
+    if (!schoolId || !selectedClass || classStudents.length === 0) return;
     setSaving(true);
     try {
       const finalStatuses: Record<string, AttendanceStatus> = {};
@@ -148,9 +189,9 @@ export const AttendancePage: React.FC = () => {
         notes,
       };
       if (editingRecordId) {
-        await updateAttendanceRecord(user.uid, editingRecordId, payload);
+        await updateAttendanceRecord(schoolId, editingRecordId, payload);
       } else {
-        const newId = await createAttendanceRecord(user.uid, payload);
+        const newId = await createAttendanceRecord(schoolId, payload);
         setEditingRecordId(newId);
       }
       notify(pt.savedMsg);
@@ -163,6 +204,8 @@ export const AttendancePage: React.FC = () => {
   };
 
   const handleLoadRecord = (rec: AttendanceRecord) => {
+    if (classLocked && rec.classId !== assignedClassId) return;
+    if (streamLocked && (rec.stream || '') !== assignedStream) return;
     setEditingRecordId(rec.id);
     setDateKey(rec.dateKey);
     setClassId(rec.classId);
@@ -174,10 +217,10 @@ export const AttendancePage: React.FC = () => {
   };
 
   const handleConfirmDelete = async () => {
-    if (!user?.uid || !deleteTarget) return;
+    if (!schoolId || !deleteTarget) return;
     setDeleting(true);
     try {
-      await deleteAttendanceRecord(user.uid, deleteTarget.id);
+      await deleteAttendanceRecord(schoolId, deleteTarget.id);
       if (editingRecordId === deleteTarget.id) {
         setEditingRecordId(null);
       }
@@ -203,14 +246,14 @@ export const AttendancePage: React.FC = () => {
   };
 
   const handleAbsenteeSimSms = async (studentId: string, name: string, phone: string) => {
-    if (!user?.uid) return;
+    if (!schoolId) return;
     const msg = buildAbsenteeMessage(name);
     if (!openNativeSms(phone, msg)) {
       notify(pt.noPhone, 'error');
       return;
     }
     try {
-      await createSmsLog(user.uid, {
+      await createSmsLog(schoolId, {
         recipientName: name,
         recipientPhone: phone,
         message: msg,
@@ -224,7 +267,7 @@ export const AttendancePage: React.FC = () => {
   };
 
   const handleAbsenteeEhub = async (studentId: string, name: string, phone: string) => {
-    if (!user?.uid) return;
+    if (!schoolId) return;
     const cfg = loadLocalSmsConfig();
     if (!cfg.apiUrl || !cfg.apiKey) {
       notify(ptSms.ehubMissingConfig, 'error');
@@ -244,7 +287,7 @@ export const AttendancePage: React.FC = () => {
         notify(res.error || 'SMS failed', 'error');
         return;
       }
-      await createSmsLog(user.uid, {
+      await createSmsLog(schoolId, {
         recipientName: name,
         recipientPhone: phone,
         message: msg,
@@ -301,7 +344,7 @@ export const AttendancePage: React.FC = () => {
               tab === 'history' ? 'bg-white text-[#0F4C5C] shadow-xs' : 'text-[#526369] hover:text-[#142024]'
             }`}
           >
-            {pt.tabHistory} ({attendanceRecords.length})
+            {pt.tabHistory} ({visibleHistoryRecords.length})
           </button>
         </div>
 
@@ -361,6 +404,7 @@ export const AttendancePage: React.FC = () => {
               <label className="block text-xs font-medium text-[#526369] mb-1">{pt.classLabel}</label>
               <select
                 value={classId}
+                disabled={classLocked}
                 onChange={(e) => {
                   setClassId(e.target.value);
                   setStream('');
@@ -368,9 +412,9 @@ export const AttendancePage: React.FC = () => {
                   setStatuses({});
                   setNotes({});
                 }}
-                className="w-full min-h-[40px] px-3 rounded-lg border border-[#C7D4D8] bg-white text-sm"
+                className="w-full min-h-[40px] px-3 rounded-lg border border-[#C7D4D8] bg-white text-sm disabled:bg-[#F1F5F9] disabled:text-[#334155]"
               >
-                {classes.map((c) => (
+                {visibleClasses.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
                     {c.stream ? ` ${c.stream}` : ''}
@@ -383,14 +427,15 @@ export const AttendancePage: React.FC = () => {
               <label className="block text-xs font-medium text-[#526369] mb-1">{pt.streamLabel}</label>
               <select
                 value={stream}
+                disabled={streamLocked}
                 onChange={(e) => {
                   setStream(e.target.value);
                   setEditingRecordId(null);
                 }}
-                className="w-full min-h-[40px] px-3 rounded-lg border border-[#C7D4D8] bg-white text-sm font-mono"
+                className="w-full min-h-[40px] px-3 rounded-lg border border-[#C7D4D8] bg-white text-sm font-mono disabled:bg-[#F1F5F9] disabled:text-[#334155]"
               >
-                <option value="">{language === 'SW' ? 'Yote' : 'All'}</option>
-                {classStreams.map((s) => (
+                {!streamLocked && <option value="">{language === 'SW' ? 'Yote' : 'All'}</option>}
+                {(streamLocked ? [assignedStream] : classStreams).map((s) => (
                   <option key={s} value={s}>
                     {s}
                   </option>
@@ -561,7 +606,7 @@ export const AttendancePage: React.FC = () => {
       ) : (
         /* History Tab */
         <div className="bg-white border border-[#C7D4D8] rounded-xl overflow-hidden">
-          {attendanceRecords.length === 0 ? (
+          {visibleHistoryRecords.length === 0 ? (
             <div className="py-12 px-6 text-center text-sm text-[#526369]">{pt.historyEmpty}</div>
           ) : (
             <div className="overflow-x-auto">
@@ -579,7 +624,7 @@ export const AttendancePage: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E7EFF1]">
-                  {attendanceRecords.map((rec) => (
+                  {visibleHistoryRecords.map((rec) => (
                     <tr key={rec.id} className="hover:bg-[#F5F8F9]">
                       <td className="py-2.5 pl-4 pr-3 font-mono text-xs font-semibold tabular-nums whitespace-nowrap">
                         {rec.dateKey}

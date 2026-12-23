@@ -1,18 +1,47 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Printer, Globe, EyeOff, FileText, ArrowRight, Award } from 'lucide-react';
+import { Printer, Globe, EyeOff, FileText, ArrowRight, Award, Download } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
+import { isAdminRoles } from '../lib/accessControl';
 import { PHASE_B_TRANSLATIONS } from '../i18n/phaseBTranslations';
 import { updateExamStatus } from '../lib/firestoreService';
 import { divisionColorClass, gradeColorClass, rankResults } from '../lib/necta';
 import type { AppRoute, ExamStatus } from '../types/models';
 import { PrintHeader } from '../components/PrintHeader';
 
+function escapeCsvCell(value: unknown): string {
+  let str = String(value ?? '');
+  // Neutralize spreadsheet formula injection characters
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  if (/[",\n\r]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
 interface ResultsPageProps {
   onNavigate: (route: AppRoute) => void;
 }
 
 export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
-  const { user, language, exams, examResults, t, notify } = useApp();
+  const {
+    schoolId,
+    isSchoolOwner,
+    serverRoles,
+    assignedSubjectCodes,
+    language,
+    exams,
+    examResults,
+    t,
+    notify,
+  } = useApp();
+  const isAdmin = isSchoolOwner || isAdminRoles(serverRoles);
+  const subjectScopeSet = useMemo(
+    () => new Set(assignedSubjectCodes.map((c) => c.toUpperCase())),
+    [assignedSubjectCodes]
+  );
+  const isSubjectScoped = !isAdmin && subjectScopeSet.size > 0;
   const pt = PHASE_B_TRANSLATIONS[language].results;
   const ptEx = PHASE_B_TRANSLATIONS[language].exams;
 
@@ -34,6 +63,9 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
   }, [examResults, selectedExam]);
 
   const subjectCodes = useMemo(() => {
+    if (isSubjectScoped) {
+      return Array.from(subjectScopeSet).sort();
+    }
     const set = new Set<string>();
     for (const r of rankedResults) {
       for (const k of Object.keys(r.scores || {})) {
@@ -41,7 +73,7 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
       }
     }
     return Array.from(set).sort();
-  }, [rankedResults]);
+  }, [rankedResults, isSubjectScoped, subjectScopeSet]);
 
   const summary = useMemo(() => {
     if (rankedResults.length === 0 || !selectedExam) {
@@ -72,15 +104,54 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
   }, [rankedResults, selectedExam]);
 
   const handleToggleStatus = async () => {
-    if (!user?.uid || !selectedExam) return;
+    if (!schoolId || !selectedExam) return;
     const next: ExamStatus = selectedExam.status === 'PUBLISHED' ? 'DRAFT' : 'PUBLISHED';
     try {
-      await updateExamStatus(user.uid, selectedExam.id, next);
+      await updateExamStatus(schoolId, selectedExam.id, next);
       notify(next === 'PUBLISHED' ? ptEx.publishedSuccess : ptEx.draftSuccess);
     } catch (error) {
       console.error(error);
       notify(t.common.errorGeneric, 'error');
     }
+  };
+
+  const handleDownloadCsv = () => {
+    if (!selectedExam || rankedResults.length === 0) return;
+    const headers = isSubjectScoped
+      ? ['Adm No', 'Student Name', 'Gender', ...subjectCodes]
+      : ['Pos', 'Adm No', 'Student Name', 'Gender', ...subjectCodes, 'Total', 'Average', 'Grade', 'Points', 'Division', 'Remarks'];
+    const rows = rankedResults.map((r) =>
+      isSubjectScoped
+        ? [r.admissionNo, r.studentName, r.gender, ...subjectCodes.map((c) => r.scores?.[c] ?? '')]
+        : [
+            r.position,
+            r.admissionNo,
+            r.studentName,
+            r.gender,
+            ...subjectCodes.map((c) => r.scores?.[c] ?? ''),
+            r.totalMarks,
+            r.average.toFixed(1),
+            r.grade,
+            r.points,
+            r.division,
+            r.remarks || '',
+          ]
+    );
+    const csv = [headers, ...rows].map((row) => row.map(escapeCsvCell).join(',')).join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const safeName = `${selectedExam.title}_${selectedExam.className}`
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .slice(0, 50);
+    link.href = url;
+    link.download = `matokeo-${safeName || 'shule'}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    notify(language === 'SW' ? 'Matokeo yamepakuliwa (CSV).' : 'Results downloaded (CSV).', 'success');
   };
 
   return (
@@ -114,7 +185,7 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {selectedExam && (
+          {selectedExam && isAdmin && (
             <button
               type="button"
               onClick={handleToggleStatus}
@@ -133,6 +204,15 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
               )}
             </button>
           )}
+          <button
+            type="button"
+            onClick={handleDownloadCsv}
+            disabled={rankedResults.length === 0}
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-lg border border-[#16A34A] bg-white text-[#15803D] text-xs sm:text-sm font-semibold hover:bg-[#F0FDF4] disabled:opacity-50 cursor-pointer"
+          >
+            <Download className="w-4 h-4" />
+            <span>{language === 'SW' ? 'Pakua CSV' : 'Download CSV'}</span>
+          </button>
           <button
             type="button"
             onClick={() => window.print()}
@@ -222,7 +302,9 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
                     <th className="py-2.5 px-2 text-center">{ptEx.ptsHeader}</th>
                     <th className="py-2.5 px-2 text-center">{ptEx.divHeader}</th>
                     <th className="py-2.5 px-2 whitespace-nowrap">{ptEx.remarksHeader}</th>
-                    <th className="no-print py-2.5 pl-2 pr-3 text-right">{t.common.actions}</th>
+                    {!isSubjectScoped && (
+                      <th className="no-print py-2.5 pl-2 pr-3 text-right">{t.common.actions}</th>
+                    )}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E7EFF1]">
@@ -269,16 +351,18 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
                         </span>
                       </td>
                       <td className="py-2 px-2 text-[#526369] whitespace-nowrap">{r.remarks || '—'}</td>
-                      <td className="no-print py-2 pl-2 pr-3 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => onNavigate('report-cards')}
-                          className="inline-flex items-center gap-1 min-h-[28px] px-2 rounded bg-[#CBE7F0]/55 text-[#0F4C5C] text-[11px] font-semibold hover:bg-[#CBE7F0] cursor-pointer"
-                        >
-                          <FileText className="w-3 h-3" />
-                          <span>{pt.viewReportCard}</span>
-                        </button>
-                      </td>
+                      {!isSubjectScoped && (
+                        <td className="no-print py-2 pl-2 pr-3 text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => onNavigate('report-cards')}
+                            className="inline-flex items-center gap-1 min-h-[28px] px-2 rounded bg-[#CBE7F0]/55 text-[#0F4C5C] text-[11px] font-semibold hover:bg-[#CBE7F0] cursor-pointer"
+                          >
+                            <FileText className="w-3 h-3" />
+                            <span>{pt.viewReportCard}</span>
+                          </button>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

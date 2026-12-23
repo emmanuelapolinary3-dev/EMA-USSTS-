@@ -26,8 +26,9 @@ import { PlaceholderModulePage } from './pages/PlaceholderModulePage';
 import { PortalLockModal, RoleSwitcherModal } from './components/PortalLockModal';
 import {
   ROLE_META,
-  canAccessRoute,
+  canRolesAccessRoute,
   getActiveRole,
+  isAdminRoles,
   isLockedPortal,
   isPortalUnlocked,
   lockAllPortals,
@@ -55,12 +56,13 @@ function readRouteFromHash(): AppRoute {
 }
 
 const AppRouter: React.FC = () => {
-  const { user, isSchoolOwner, serverRole, authReady, dataLoading, language, notify, t } = useApp();
+  const { user, isSchoolOwner, serverRoles, authReady, dataLoading, language, notify, t } = useApp();
   const [route, setRoute] = useState<AppRoute>(() => readRouteFromHash());
   const [pendingBudgetId, setPendingBudgetId] = useState<string>('');
   const [activeRole, setActiveRoleState] = useState<AccessRole>(() => getActiveRole());
-  const isAdmin = isSchoolOwner || serverRole === 'HEAD_OF_SCHOOL' || serverRole === 'ACADEMIC';
-  const effectiveRole: AccessRole = isAdmin ? activeRole : serverRole;
+  const isAdmin = isSchoolOwner || isAdminRoles(serverRoles);
+  const effectiveRoles: AccessRole[] = isAdmin ? [activeRole] : serverRoles;
+  const effectiveRole: AccessRole = effectiveRoles[0] || activeRole;
   const [lockModalPortal, setLockModalPortal] = useState<LockedPortal | null>(null);
   const [pendingRouteAfterUnlock, setPendingRouteAfterUnlock] = useState<AppRoute | null>(null);
   const [pendingRoleAfterUnlock, setPendingRoleAfterUnlock] = useState<AccessRole | null>(null);
@@ -75,17 +77,17 @@ const AppRouter: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (!canAccessRoute(effectiveRole, route)) {
+    if (!canRolesAccessRoute(effectiveRoles, route)) {
       setRoute('dashboard');
       window.location.hash = '/dashboard';
     }
-  }, [effectiveRole, route]);
+  }, [effectiveRoles.join(','), route]);
 
   useEffect(() => {
     const onHashChange = () => {
       const next = readRouteFromHash();
-      const roleNow = isAdmin ? getActiveRole() : serverRole;
-      if (!canAccessRoute(roleNow, next)) {
+      const rolesNow = isAdmin ? [getActiveRole()] : serverRoles;
+      if (!canRolesAccessRoute(rolesNow, next)) {
         setRoute('dashboard');
         window.location.hash = '/dashboard';
         return;
@@ -100,7 +102,7 @@ const AppRouter: React.FC = () => {
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
-  }, [isAdmin, serverRole]);
+  }, [isAdmin, serverRoles]);
 
   useEffect(() => {
     if (!user) {
@@ -109,7 +111,7 @@ const AppRouter: React.FC = () => {
   }, [user]);
 
   const navigate = (next: AppRoute) => {
-    if (!canAccessRoute(effectiveRole, next)) {
+    if (!canRolesAccessRoute(effectiveRoles, next)) {
       notify(
         language === 'SW'
           ? 'Wajibu wako wa sasa hauna ruhusa ya kufungua ukurasa huu.'
@@ -142,7 +144,7 @@ const AppRouter: React.FC = () => {
     setActiveRole(nextRole);
     setActiveRoleState(nextRole);
     setRoleSwitcherOpen(false);
-    if (!canAccessRoute(nextRole, route)) {
+    if (!canRolesAccessRoute([nextRole], route)) {
       setRoute('dashboard');
       window.location.hash = '/dashboard';
     }
@@ -292,6 +294,7 @@ const AppRouter: React.FC = () => {
         onNavigate={navigate}
         pageTitle={pageTitles[route]}
         activeRole={effectiveRole}
+        activeRoles={effectiveRoles}
         onOpenRoleSwitcher={isAdmin ? () => setRoleSwitcherOpen(true) : undefined}
       >
         {renderPage()}

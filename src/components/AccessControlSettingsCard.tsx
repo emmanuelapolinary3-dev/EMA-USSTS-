@@ -5,6 +5,7 @@ import {
   ACCESS_ROLE_ORDER,
   ROLE_META,
   getActiveRole,
+  isAdminRoles,
   isUsingDefaultKey,
   lockAllPortals,
   setActiveRole,
@@ -139,11 +140,11 @@ const PortalKeyEditor: React.FC<KeyEditorProps> = ({ portal, label }) => {
 };
 
 export const AccessControlSettingsCard: React.FC = () => {
-  const { language, notify, isSchoolOwner, serverRole } = useApp();
+  const { language, notify, isSchoolOwner, serverRoles } = useApp();
   const isSw = language === 'SW';
   const [role, setRole] = useState<AccessRole>(() => getActiveRole());
 
-  const isAdmin = isSchoolOwner || serverRole === 'HEAD_OF_SCHOOL' || serverRole === 'ACADEMIC';
+  const isAdmin = isSchoolOwner || isAdminRoles(serverRoles);
 
   useEffect(() => {
     return subscribeAccessChange(() => setRole(getActiveRole()));

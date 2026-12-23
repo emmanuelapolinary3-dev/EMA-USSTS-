@@ -44,7 +44,7 @@ import {
 } from '../lib/smsUtils';
 
 export const SettingsPage: React.FC = () => {
-  const { user, profile, classes, students, language, setLanguage, t, notify } = useApp();
+  const { schoolId, profile, classes, students, language, setLanguage, t, notify } = useApp();
 
   // School Profile Form State
   const [schoolName, setSchoolName] = useState('');
@@ -143,7 +143,7 @@ export const SettingsPage: React.FC = () => {
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user?.uid) return;
+    if (!schoolId) return;
     const trimmedName = schoolName.trim();
     if (!trimmedName || trimmedName.length > FIELD_LIMITS.schoolName) {
       notify(t.settings.validationSchoolName, 'error');
@@ -155,7 +155,7 @@ export const SettingsPage: React.FC = () => {
     }
     setSavingProfile(true);
     try {
-      await saveSchoolProfile(user.uid, profile, {
+      await saveSchoolProfile(schoolId, profile, {
         schoolName: trimmedName,
         schoolShortName,
         schoolLevel,
@@ -179,11 +179,11 @@ export const SettingsPage: React.FC = () => {
   const handleLogoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
-    if (!file || !user?.uid) return;
+    if (!file || !schoolId) return;
     setUploadingLogo(true);
     try {
       const base64 = await resizeImageToBase64(file, 200, FIELD_LIMITS.schoolLogoBase64);
-      await updateSchoolLogo(user.uid, base64);
+      await updateSchoolLogo(schoolId, base64);
       notify(t.settings.logoSaved);
     } catch (error) {
       console.error(error);
@@ -194,10 +194,10 @@ export const SettingsPage: React.FC = () => {
   };
 
   const handleResetLogo = async () => {
-    if (!user?.uid) return;
+    if (!schoolId) return;
     setUploadingLogo(true);
     try {
-      await updateSchoolLogo(user.uid, '');
+      await updateSchoolLogo(schoolId, '');
       notify(t.settings.logoReset);
     } catch (error) {
       console.error(error);
@@ -220,7 +220,7 @@ export const SettingsPage: React.FC = () => {
   };
 
   const handleAddCustomStream = async () => {
-    if (!user?.uid) return;
+    if (!schoolId) return;
     const cleaned = customStreamInput.trim().toUpperCase().slice(0, FIELD_LIMITS.stream);
     if (!cleaned) return;
     if (allAvailableStreams.includes(cleaned)) {
@@ -231,7 +231,7 @@ export const SettingsPage: React.FC = () => {
     }
     const nextSaved = [...savedStreams, cleaned].slice(0, FIELD_LIMITS.savedStreamsMax);
     try {
-      await updateSavedAndUnitedStreams(user.uid, nextSaved, unitedStreams);
+      await updateSavedAndUnitedStreams(schoolId, nextSaved, unitedStreams);
       setSelectedStreams((prev) => [...prev, cleaned]);
       setCustomStreamInput('');
       notify(t.common.createdSuccess);
@@ -242,10 +242,10 @@ export const SettingsPage: React.FC = () => {
   };
 
   const handleRemoveCustomStream = async (stream: string) => {
-    if (!user?.uid) return;
+    if (!schoolId) return;
     const nextSaved = savedStreams.filter((s) => s !== stream);
     try {
-      await updateSavedAndUnitedStreams(user.uid, nextSaved, unitedStreams);
+      await updateSavedAndUnitedStreams(schoolId, nextSaved, unitedStreams);
       setSelectedStreams((prev) => prev.filter((s) => s !== stream));
       setUniteSelection((prev) => prev.filter((s) => s !== stream));
       notify(t.common.deletedSuccess);
@@ -256,7 +256,7 @@ export const SettingsPage: React.FC = () => {
   };
 
   const handleCreateUnitedStream = async () => {
-    if (!user?.uid) return;
+    if (!schoolId) return;
     if (uniteSelection.length < 2) {
       notify(t.settings.uniteNeedTwo, 'error');
       return;
@@ -270,7 +270,7 @@ export const SettingsPage: React.FC = () => {
       : [...savedStreams, combined].slice(0, FIELD_LIMITS.savedStreamsMax);
 
     try {
-      await updateSavedAndUnitedStreams(user.uid, nextSaved, nextUnited);
+      await updateSavedAndUnitedStreams(schoolId, nextSaved, nextUnited);
       setSelectedStreams((prev) => (prev.includes(combined) ? prev : [...prev, combined]));
       setUniteSelection([]);
       notify(`${t.common.createdSuccess} ${combined}`);
@@ -281,11 +281,11 @@ export const SettingsPage: React.FC = () => {
   };
 
   const handleRemoveUnitedStream = async (stream: string) => {
-    if (!user?.uid) return;
+    if (!schoolId) return;
     const nextUnited = unitedStreams.filter((s) => s !== stream);
     const nextSaved = savedStreams.filter((s) => s !== stream);
     try {
-      await updateSavedAndUnitedStreams(user.uid, nextSaved, nextUnited);
+      await updateSavedAndUnitedStreams(schoolId, nextSaved, nextUnited);
       setSelectedStreams((prev) => prev.filter((s) => s !== stream));
       notify(t.common.deletedSuccess);
     } catch (error) {
@@ -296,7 +296,7 @@ export const SettingsPage: React.FC = () => {
 
   const handleRegisterClasses = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user?.uid) return;
+    if (!schoolId) return;
     const cleanName = classNameInput.trim().toUpperCase().slice(0, FIELD_LIMITS.className);
     if (!cleanName) {
       notify(t.settings.validationClassName, 'error');
@@ -312,7 +312,7 @@ export const SettingsPage: React.FC = () => {
           (c) => c.name.toUpperCase() === cleanName && (c.stream || '').toUpperCase() === stream.toUpperCase()
         );
         if (exists) continue;
-        await createClass(user.uid, {
+        await createClass(schoolId, {
           name: cleanName,
           level: classLevelInput,
           stream: stream || undefined,
@@ -327,7 +327,7 @@ export const SettingsPage: React.FC = () => {
         FIELD_LIMITS.savedStreamsMax
       );
       if (mergedSaved.length !== savedStreams.length) {
-        await updateSavedAndUnitedStreams(user.uid, mergedSaved, unitedStreams);
+        await updateSavedAndUnitedStreams(schoolId, mergedSaved, unitedStreams);
       }
 
       setSelectedStreams([]);
@@ -350,7 +350,7 @@ export const SettingsPage: React.FC = () => {
   };
 
   const handleSaveClassEdit = async () => {
-    if (!user?.uid || !editingClass) return;
+    if (!schoolId || !editingClass) return;
     const cleanName = editClassName.trim().toUpperCase().slice(0, FIELD_LIMITS.className);
     if (!cleanName) {
       notify(t.settings.validationClassName, 'error');
@@ -358,7 +358,7 @@ export const SettingsPage: React.FC = () => {
     }
     setSavingClassEdit(true);
     try {
-      await updateClass(user.uid, editingClass.id, {
+      await updateClass(schoolId, editingClass.id, {
         name: cleanName,
         level: editClassLevel,
         stream: editClassStream.trim().toUpperCase() || undefined,
@@ -375,7 +375,7 @@ export const SettingsPage: React.FC = () => {
   };
 
   const handleConfirmDeleteClass = async () => {
-    if (!user?.uid || !deletingClass) return;
+    if (!schoolId || !deletingClass) return;
     const count = studentCountByClass.get(deletingClass.id) || 0;
     if (count > 0) {
       notify(t.settings.classDeleteHasStudents, 'error');
@@ -384,7 +384,7 @@ export const SettingsPage: React.FC = () => {
     }
     setDeletingBusy(true);
     try {
-      await deleteClass(user.uid, deletingClass.id);
+      await deleteClass(schoolId, deletingClass.id);
       setDeletingClass(null);
       notify(t.common.deletedSuccess);
     } catch (error) {

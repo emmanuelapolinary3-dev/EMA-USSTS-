@@ -41,19 +41,15 @@ const ALL_ROUTES: readonly AppRoute[] = [
 export const ROLE_ALLOWED_ROUTES: Record<AccessRole, ReadonlySet<AppRoute>> = {
   HEAD_OF_SCHOOL: new Set<AppRoute>(ALL_ROUTES),
   ACADEMIC: new Set<AppRoute>(ALL_ROUTES),
+  // Mwalimu wa darasa zima: TV muhtasari, tangazo (dashboard) na attendance ya mkondo pekee
   CLASS_TEACHER: new Set<AppRoute>([
     'dashboard',
-    'students',
     'attendance',
-    'timetable',
-    'results',
-    'report-cards',
-    'parent-sms',
   ]),
+  // Mwalimu wa somo: TV muhtasari, tangazo (dashboard), somo lake na kuita/kupakua matokeo
   SUBJECT_TEACHER: new Set<AppRoute>([
     'dashboard',
     'subjects',
-    'timetable',
     'exams',
     'results',
   ]),
@@ -72,28 +68,28 @@ export const ROLE_META: Record<
   HEAD_OF_SCHOOL: {
     sw: 'Mkuu wa Shule',
     en: 'Head of School',
-    descSw: 'Anaona icon na kurasa zote (inahitaji ufunguo wa siri).',
-    descEn: 'Full access to all icons and pages (requires secret key).',
+    descSw: 'Anaona icon na kurasa zote, na anaweza kufuta au kubadili wajibu wa walimu.',
+    descEn: 'Full access to all icons, pages, member removal and role management.',
     requiresKey: 'head-portal',
   },
   ACADEMIC: {
     sw: 'Taaluma',
     en: 'Academic Master',
-    descSw: 'Anaona icon na kurasa zote (inahitaji ufunguo wa siri).',
-    descEn: 'Full access to all icons and pages (requires secret key).',
+    descSw: 'Anaona icon na kurasa zote, na anaweza kufuta au kubadili wajibu wa walimu.',
+    descEn: 'Full access to all icons, pages, member removal and role management.',
     requiresKey: 'academic-portal',
   },
   CLASS_TEACHER: {
     sw: 'Mwalimu wa Darasa',
     en: 'Class Teacher',
-    descSw: 'Wanafunzi, mahudhurio, ratiba, matokeo, ripoti na SMS za wazazi.',
-    descEn: 'Students, attendance, timetable, results, report cards & parent SMS.',
+    descSw: 'TV muhtasari, tangazo na mahudhurio ya mkondo/darasa lake pekee.',
+    descEn: 'Summary TV display, announcement, and attendance for assigned class/stream only.',
   },
   SUBJECT_TEACHER: {
     sw: 'Mwalimu wa Somo',
     en: 'Subject Teacher',
-    descSw: 'Masomo, ratiba, mitihani na uingizaji wa matokeo.',
-    descEn: 'Subjects, timetable, exams, and marks/results.',
+    descSw: 'TV muhtasari, tangazo, somo lake pekee, kuita matokeo na kuyapakua.',
+    descEn: 'Summary TV display, announcement, assigned subject(s), marks and downloadable results.',
   },
   PARENT_STUDENT: {
     sw: 'Mzazi / Mwanafunzi',
@@ -110,6 +106,56 @@ export const ACCESS_ROLE_ORDER: readonly AccessRole[] = [
   'SUBJECT_TEACHER',
   'PARENT_STUDENT',
 ];
+
+const ROLE_PRIORITY: Record<AccessRole, number> = {
+  HEAD_OF_SCHOOL: 1,
+  ACADEMIC: 2,
+  CLASS_TEACHER: 3,
+  SUBJECT_TEACHER: 4,
+  PARENT_STUDENT: 5,
+};
+
+export function normalizeRoles(
+  primaryRole: AccessRole,
+  roles?: readonly AccessRole[] | null
+): AccessRole[] {
+  const valid = new Set<AccessRole>();
+  if (roles && roles.length > 0) {
+    for (const r of roles) {
+      if (r in ROLE_ALLOWED_ROUTES) valid.add(r);
+    }
+  }
+  if (valid.size === 0 && primaryRole in ROLE_ALLOWED_ROUTES) {
+    valid.add(primaryRole);
+  }
+  return Array.from(valid).sort((a, b) => ROLE_PRIORITY[a] - ROLE_PRIORITY[b]);
+}
+
+export function primaryRoleFromRoles(roles: readonly AccessRole[]): AccessRole {
+  const normalized = normalizeRoles('PARENT_STUDENT', roles);
+  return normalized[0] || 'PARENT_STUDENT';
+}
+
+export function hasRole(roles: readonly AccessRole[], target: AccessRole): boolean {
+  return roles.includes(target);
+}
+
+export function isAdminRoles(roles: readonly AccessRole[]): boolean {
+  return roles.includes('HEAD_OF_SCHOOL') || roles.includes('ACADEMIC');
+}
+
+export function canRolesAccessRoute(roles: readonly AccessRole[], route: AppRoute): boolean {
+  if (roles.length === 0) return route === 'dashboard';
+  return roles.some((r) => ROLE_ALLOWED_ROUTES[r]?.has(route));
+}
+
+export function formatRolesLabel(roles: readonly AccessRole[], language: 'SW' | 'EN'): string {
+  const unique = Array.from(new Set(roles));
+  if (unique.length === 0) return language === 'SW' ? ROLE_META.PARENT_STUDENT.sw : ROLE_META.PARENT_STUDENT.en;
+  return unique
+    .map((r) => (language === 'SW' ? ROLE_META[r].sw : ROLE_META[r].en))
+    .join(' + ');
+}
 
 function emitAccessChange(): void {
   if (typeof window !== 'undefined') {
@@ -199,7 +245,6 @@ async function sha256Hex(value: string): Promise<string> {
       .map((b) => b.toString(16).padStart(2, '0'))
       .join('');
   }
-  // Minimal deterministic fallback if Web Crypto is unavailable on an insecure origin
   let h = 5381;
   for (let i = 0; i < normalized.length; i++) {
     h = (h * 33) ^ normalized.charCodeAt(i);

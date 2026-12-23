@@ -29,7 +29,7 @@ export const ExamPaymentsPage: React.FC<ExamPaymentsPageProps> = ({
   onNavigate,
   initialBudgetId,
 }) => {
-  const { user, language, examBudgets, teachers, t, notify } = useApp();
+  const { schoolId, language, examBudgets, teachers, t, notify } = useApp();
   const pt = PHASE_C_TRANSLATIONS[language].payments;
   const ptBudget = PHASE_C_TRANSLATIONS[language].budget;
 
@@ -291,10 +291,10 @@ export const ExamPaymentsPage: React.FC<ExamPaymentsPageProps> = ({
   );
 
   const handleSave = async () => {
-    if (!user?.uid || !budget) return;
+    if (!schoolId || !budget) return;
     setSaving(true);
     try {
-      await updateExamBudget(user.uid, budget.id, {
+      await updateExamBudget(schoolId, budget.id, {
         examTitle: budget.examTitle,
         schoolLevel: budget.schoolLevel,
         classId: budget.classId,

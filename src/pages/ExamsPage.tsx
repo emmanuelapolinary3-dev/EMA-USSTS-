@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Plus, Pencil, Trash2, Save, FileSpreadsheet, Globe, EyeOff } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
+import { isAdminRoles } from '../lib/accessControl';
 import { PHASE_B_TRANSLATIONS } from '../i18n/phaseBTranslations';
 import {
   createExam,
@@ -22,8 +23,27 @@ import { Modal } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 
 export const ExamsPage: React.FC = () => {
-  const { user, profile, language, classes, students, subjects, exams, examResults, t, notify } =
-    useApp();
+  const {
+    schoolId,
+    isSchoolOwner,
+    serverRoles,
+    assignedSubjectCodes,
+    profile,
+    language,
+    classes,
+    students,
+    subjects,
+    exams,
+    examResults,
+    t,
+    notify,
+  } = useApp();
+  const isAdmin = isSchoolOwner || isAdminRoles(serverRoles);
+  const subjectScopeSet = useMemo(
+    () => new Set(assignedSubjectCodes.map((c) => c.toUpperCase())),
+    [assignedSubjectCodes]
+  );
+  const isSubjectScoped = !isAdmin && subjectScopeSet.size > 0;
   const pt = PHASE_B_TRANSLATIONS[language].exams;
 
   const [selectedExamId, setSelectedExamId] = useState<string>(() => exams[0]?.id || '');
@@ -80,12 +100,14 @@ export const ExamsPage: React.FC = () => {
   }, [existingExamResults]);
 
   const availableSubjects = useMemo(() => {
-    if (!selectedExam) return subjects;
-    const filtered = subjects.filter(
-      (s) => s.level === selectedExam.schoolLevel || s.classId === selectedExam.classId
-    );
-    return filtered.length > 0 ? filtered : subjects;
-  }, [subjects, selectedExam]);
+    const base = !selectedExam
+      ? subjects
+      : subjects.filter(
+          (s) => s.level === selectedExam.schoolLevel || s.classId === selectedExam.classId
+        );
+    const pool = base.length > 0 ? base : subjects;
+    return isSubjectScoped ? pool.filter((s) => subjectScopeSet.has(s.code.toUpperCase())) : pool;
+  }, [subjects, selectedExam, isSubjectScoped, subjectScopeSet]);
 
   // Initialize selected subject codes and draft marks whenever selectedExam changes
   useEffect(() => {
@@ -97,11 +119,15 @@ export const ExamsPage: React.FC = () => {
     const usedCodes = new Set<string>();
     for (const r of existingExamResults) {
       for (const code of Object.keys(r.scores || {})) {
-        usedCodes.add(code.toUpperCase());
+        const upper = code.toUpperCase();
+        if (!isSubjectScoped || subjectScopeSet.has(upper)) {
+          usedCodes.add(upper);
+        }
       }
     }
-    const initialCodes =
-      usedCodes.size > 0
+    const initialCodes = isSubjectScoped
+      ? Array.from(subjectScopeSet)
+      : usedCodes.size > 0
         ? Array.from(usedCodes)
         : availableSubjects.slice(0, Math.min(8, availableSubjects.length)).map((s) => s.code.toUpperCase());
     setSelectedSubjectCodes(initialCodes.slice(0, FIELD_LIMITS.resultScoresMax));
@@ -112,13 +138,16 @@ export const ExamsPage: React.FC = () => {
       const row: Record<string, string> = {};
       if (existing?.scores) {
         for (const [k, v] of Object.entries(existing.scores)) {
-          row[k.toUpperCase()] = String(v);
+          const upper = k.toUpperCase();
+          if (!isSubjectScoped || subjectScopeSet.has(upper)) {
+            row[upper] = String(v);
+          }
         }
       }
       draft[st.id] = row;
     }
     setMarksDraft(draft);
-  }, [selectedExam?.id, examStudents.length, existingExamResults.length]);
+  }, [selectedExam?.id, examStudents.length, existingExamResults.length, isSubjectScoped, subjectScopeSet]);
 
   const toggleSubjectCode = (code: string) => {
     const upper = code.toUpperCase();
@@ -197,7 +226,7 @@ export const ExamsPage: React.FC = () => {
   }, [selectedExam, examStudents, marksDraft, selectedSubjectCodes, language]);
 
   const handleSaveResults = async () => {
-    if (!user?.uid || !selectedExam) return;
+    if (!schoolId || !selectedExam) return;
     const toSave = computedRows.filter((r) => r.hasScores);
     if (toSave.length === 0) {
       notify(language === 'SW' ? 'Ingiza angalau alama moja kabla ya kuhifadhi.' : 'Enter at least one mark before saving.', 'error');
@@ -205,24 +234,34 @@ export const ExamsPage: React.FC = () => {
     }
     setSavingResults(true);
     try {
-      const payload: ExamResultUpsertItem[] = toSave.map((row) => ({
-        existingId: existingResultByStudent.get(row.student.id)?.id,
-        examId: selectedExam.id,
-        studentId: row.student.id,
-        studentName: row.student.fullName,
-        admissionNo: row.student.admissionNo,
-        gender: row.student.gender,
-        classId: selectedExam.classId,
-        scores: row.scores,
-        totalMarks: row.totalMarks,
-        average: row.average,
-        grade: row.grade,
-        points: row.points,
-        division: row.division,
-        position: Math.max(1, row.position),
-        remarks: row.remarks,
-      }));
-      await batchUpsertExamResults(user.uid, selectedExam.id, payload);
+      const payload: ExamResultUpsertItem[] = toSave.map((row) => {
+        const existing = existingResultByStudent.get(row.student.id);
+        // Merge scores so subject teachers never erase other teachers' subjects
+        const mergedScores: Record<string, number> = isSubjectScoped
+          ? { ...(existing?.scores || {}), ...row.scores }
+          : row.scores;
+        const recomputed = isSubjectScoped
+          ? computeStudentResult(mergedScores, selectedExam.schoolLevel, language)
+          : row;
+        return {
+          existingId: existing?.id,
+          examId: selectedExam.id,
+          studentId: row.student.id,
+          studentName: row.student.fullName,
+          admissionNo: row.student.admissionNo,
+          gender: row.student.gender,
+          classId: selectedExam.classId,
+          scores: mergedScores,
+          totalMarks: recomputed.totalMarks,
+          average: recomputed.average,
+          grade: recomputed.grade,
+          points: recomputed.points,
+          division: recomputed.division,
+          position: Math.max(1, row.position),
+          remarks: recomputed.remarks,
+        };
+      });
+      await batchUpsertExamResults(schoolId, selectedExam.id, payload);
       notify(`${pt.resultsSavedMsg} (${payload.length})`);
     } catch (error) {
       console.error(error);
@@ -257,7 +296,7 @@ export const ExamsPage: React.FC = () => {
 
   const handleSaveExam = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user?.uid || !title.trim()) return;
+    if (!schoolId || !title.trim()) return;
     const cls = classes.find((c) => c.id === classId);
     if (!cls) return;
     setSavingExam(true);
@@ -272,10 +311,10 @@ export const ExamsPage: React.FC = () => {
         status,
       };
       if (editingExam) {
-        await updateExam(user.uid, editingExam.id, payload);
+        await updateExam(schoolId, editingExam.id, payload);
         notify(t.common.updatedSuccess);
       } else {
-        const newId = await createExam(user.uid, payload);
+        const newId = await createExam(schoolId, payload);
         setSelectedExamId(newId);
         notify(t.common.createdSuccess);
       }
@@ -289,10 +328,10 @@ export const ExamsPage: React.FC = () => {
   };
 
   const handleTogglePublish = async () => {
-    if (!user?.uid || !selectedExam) return;
+    if (!schoolId || !selectedExam) return;
     const next: ExamStatus = selectedExam.status === 'PUBLISHED' ? 'DRAFT' : 'PUBLISHED';
     try {
-      await updateExamStatus(user.uid, selectedExam.id, next);
+      await updateExamStatus(schoolId, selectedExam.id, next);
       notify(next === 'PUBLISHED' ? pt.publishedSuccess : pt.draftSuccess);
     } catch (error) {
       console.error(error);
@@ -301,13 +340,13 @@ export const ExamsPage: React.FC = () => {
   };
 
   const handleConfirmDeleteExam = async () => {
-    if (!user?.uid || !deleteTarget) return;
+    if (!schoolId || !deleteTarget) return;
     setDeleting(true);
     try {
       const relatedIds = examResults
         .filter((r) => r.examId === deleteTarget.id)
         .map((r) => r.id);
-      await deleteExam(user.uid, deleteTarget.id, relatedIds);
+      await deleteExam(schoolId, deleteTarget.id, relatedIds);
       setDeleteTarget(null);
       notify(t.common.deletedSuccess);
     } catch (error) {
@@ -323,15 +362,17 @@ export const ExamsPage: React.FC = () => {
       {/* Header Toolbar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <p className="text-sm text-[#526369]">{pt.subtitle}</p>
-        <button
-          type="button"
-          onClick={openCreateExam}
-          disabled={classes.length === 0}
-          className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 rounded-lg bg-[#0F4C5C] text-white text-sm font-semibold hover:bg-[#0B3A46] disabled:opacity-50 cursor-pointer shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          <span>{pt.createExam}</span>
-        </button>
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={openCreateExam}
+            disabled={classes.length === 0}
+            className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 rounded-lg bg-[#0F4C5C] text-white text-sm font-semibold hover:bg-[#0B3A46] disabled:opacity-50 cursor-pointer shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            <span>{pt.createExam}</span>
+          </button>
+        )}
       </div>
 
       {exams.length === 0 ? (
@@ -381,39 +422,43 @@ export const ExamsPage: React.FC = () => {
 
             {selectedExam && (
               <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={handleTogglePublish}
-                  className="inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-lg border border-[#C7D4D8] bg-white text-xs font-semibold text-[#0F4C5C] hover:bg-[#CBE7F0]/40 cursor-pointer"
-                >
-                  {selectedExam.status === 'PUBLISHED' ? (
-                    <>
-                      <EyeOff className="w-3.5 h-3.5" />
-                      <span>{pt.unpublish}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Globe className="w-3.5 h-3.5" />
-                      <span>{pt.publish}</span>
-                    </>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openEditExam(selectedExam)}
-                  className="min-w-[38px] min-h-[38px] rounded-lg border border-[#C7D4D8] bg-white inline-flex items-center justify-center text-[#0F4C5C] hover:bg-[#CBE7F0]/40 cursor-pointer"
-                  aria-label={pt.editExam}
-                >
-                  <Pencil className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDeleteTarget(selectedExam)}
-                  className="min-w-[38px] min-h-[38px] rounded-lg border border-[#C7D4D8] bg-white inline-flex items-center justify-center text-[#9E2A2B] hover:bg-[#FCDAD9]/60 cursor-pointer"
-                  aria-label={t.common.delete}
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                {isAdmin && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleTogglePublish}
+                      className="inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-lg border border-[#C7D4D8] bg-white text-xs font-semibold text-[#0F4C5C] hover:bg-[#CBE7F0]/40 cursor-pointer"
+                    >
+                      {selectedExam.status === 'PUBLISHED' ? (
+                        <>
+                          <EyeOff className="w-3.5 h-3.5" />
+                          <span>{pt.unpublish}</span>
+                        </>
+                      ) : (
+                        <>
+                          <Globe className="w-3.5 h-3.5" />
+                          <span>{pt.publish}</span>
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openEditExam(selectedExam)}
+                      className="min-w-[38px] min-h-[38px] rounded-lg border border-[#C7D4D8] bg-white inline-flex items-center justify-center text-[#0F4C5C] hover:bg-[#CBE7F0]/40 cursor-pointer"
+                      aria-label={pt.editExam}
+                    >
+                      <Pencil className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget(selectedExam)}
+                      className="min-w-[38px] min-h-[38px] rounded-lg border border-[#C7D4D8] bg-white inline-flex items-center justify-center text-[#9E2A2B] hover:bg-[#FCDAD9]/60 cursor-pointer"
+                      aria-label={t.common.delete}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </>
+                )}
                 <button
                   type="button"
                   onClick={handleSaveResults}

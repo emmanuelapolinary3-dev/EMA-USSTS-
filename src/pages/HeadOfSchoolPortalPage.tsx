@@ -25,7 +25,7 @@ interface HeadOfSchoolPortalPageProps {
 
 export const HeadOfSchoolPortalPage: React.FC<HeadOfSchoolPortalPageProps> = ({ onNavigate }) => {
   const {
-    user,
+    schoolId,
     language,
     profile,
     classes,
@@ -85,14 +85,14 @@ export const HeadOfSchoolPortalPage: React.FC<HeadOfSchoolPortalPageProps> = ({ 
 
   const handleSaveQuickProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user?.uid) return;
+    if (!schoolId) return;
     if (!schoolName.trim()) {
       notify(t.settings.validationSchoolName, 'error');
       return;
     }
     setSavingProfile(true);
     try {
-      await saveSchoolProfile(user.uid, profile, {
+      await saveSchoolProfile(schoolId, profile, {
         schoolName,
         schoolShortName,
         region,
@@ -111,10 +111,10 @@ export const HeadOfSchoolPortalPage: React.FC<HeadOfSchoolPortalPageProps> = ({ 
   };
 
   const handleToggleExamStatus = async (examId: string, nextStatus: ExamStatus) => {
-    if (!user?.uid) return;
+    if (!schoolId) return;
     setTogglingExamId(examId);
     try {
-      await updateExamStatus(user.uid, examId, nextStatus);
+      await updateExamStatus(schoolId, examId, nextStatus);
       notify(t.common.updatedSuccess);
     } catch (error) {
       console.error(error);

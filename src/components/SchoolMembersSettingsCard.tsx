@@ -13,20 +13,43 @@ import {
   CheckCircle2,
   XCircle,
   Building2,
+  Link2,
+  Share2,
+  Pencil,
+  PauseCircle,
+  PlayCircle,
+  Globe,
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { ConfirmDialog } from './ConfirmDialog';
-import { ACCESS_ROLE_ORDER, ROLE_META, type AccessRole } from '../lib/accessControl';
+import { Modal } from './Modal';
+import {
+  ACCESS_ROLE_ORDER,
+  ROLE_META,
+  formatRolesLabel,
+  isAdminRoles,
+  normalizeRoles,
+  primaryRoleFromRoles,
+  type AccessRole,
+} from '../lib/accessControl';
 import {
   approveJoinRequest,
+  buildInviteUrl,
+  createSchoolInvite,
   deleteJoinRequest,
+  deleteSchoolInvite,
   ensureSharedSchoolSetup,
+  getInviteBaseUrl,
+  isPreviewHost,
   normalizeJoinCode,
   rejectJoinRequest,
   removeSchoolMember,
+  setInviteBaseUrl,
   submitJoinRequestByCode,
+  toggleSchoolInviteActive,
   updateSharedSchoolCode,
   upsertSchoolMember,
+  type SchoolInvite,
   type SchoolJoinRequest,
   type SchoolMember,
   type SelfRequestRole,
@@ -37,6 +60,10 @@ const JOIN_ROLE_OPTIONS: readonly SelfRequestRole[] = [
   'SUBJECT_TEACHER',
   'PARENT_STUDENT',
 ];
+
+function toggleArrayItem<T>(list: readonly T[], value: T): T[] {
+  return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
+}
 
 export const JoinSchoolCard: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
   const { user, language, notify, refreshMembership, membership, isSchoolOwner } = useApp();
@@ -56,7 +83,9 @@ export const JoinSchoolCard: React.FC<{ compact?: boolean }> = ({ compact = fals
     const cleanCode = normalizeJoinCode(joinCode);
     if (cleanCode.length < 3) {
       notify(
-        isSw ? 'Weka msimbo sahihi wa shule (angalau herufi 3).' : 'Enter a valid school join code (min 3 characters).',
+        isSw
+          ? 'Weka msimbo sahihi wa shule (angalau herufi 3).'
+          : 'Enter a valid school join code (min 3 characters).',
         'error'
       );
       return;
@@ -102,10 +131,7 @@ export const JoinSchoolCard: React.FC<{ compact?: boolean }> = ({ compact = fals
     setChecking(true);
     try {
       await refreshMembership();
-      notify(
-        isSw ? 'Hali ya uanachama imekaguliwa.' : 'Membership status refreshed.',
-        'info'
-      );
+      notify(isSw ? 'Hali ya uanachama imekaguliwa.' : 'Membership status refreshed.', 'info');
     } finally {
       setChecking(false);
     }
@@ -130,8 +156,8 @@ export const JoinSchoolCard: React.FC<{ compact?: boolean }> = ({ compact = fals
             </h3>
             <p className="text-xs text-[#526369] mt-0.5">
               {isSw
-                ? 'Umepewa msimbo wa shule na Mkuu wa Shule? Weka hapa utume ombi kwa Gmail yako.'
-                : 'Received a school code from the Head of School? Enter it to request access with your Gmail.'}
+                ? 'Umepewa link au msimbo wa shule? Bonyeza link moja kwa moja au weka msimbo hapa.'
+                : 'Got a direct invite link or school code? Open the link or enter the code here.'}
             </p>
           </div>
         </div>
@@ -187,34 +213,291 @@ export const JoinSchoolCard: React.FC<{ compact?: boolean }> = ({ compact = fals
   );
 };
 
+interface RoleScopePickerProps {
+  isSw: boolean;
+  assignableRoles: readonly AccessRole[];
+  selectedRoles: AccessRole[];
+  onChangeRoles: (roles: AccessRole[]) => void;
+  selectedClassId: string;
+  onChangeClassId: (id: string) => void;
+  selectedStream: string;
+  onChangeStream: (stream: string) => void;
+  selectedSubjectCodes: string[];
+  onChangeSubjectCodes: (codes: string[]) => void;
+  classes: Array<{ id: string; name: string; stream?: string }>;
+  subjects: Array<{ id: string; code: string; name: string }>;
+  students: Array<{ classId: string; stream?: string }>;
+}
+
+const RoleScopePicker: React.FC<RoleScopePickerProps> = ({
+  isSw,
+  assignableRoles,
+  selectedRoles,
+  onChangeRoles,
+  selectedClassId,
+  onChangeClassId,
+  selectedStream,
+  onChangeStream,
+  selectedSubjectCodes,
+  onChangeSubjectCodes,
+  classes,
+  subjects,
+  students,
+}) => {
+  const [customSubjectCode, setCustomSubjectCode] = useState('');
+  const needsClass = selectedRoles.includes('CLASS_TEACHER');
+  const needsSubject = selectedRoles.includes('SUBJECT_TEACHER');
+
+  const availableStreams = useMemo(() => {
+    const set = new Set<string>();
+    const cls = classes.find((c) => c.id === selectedClassId);
+    if (cls?.stream) set.add(cls.stream);
+    for (const s of students) {
+      if (s.classId === selectedClassId && s.stream) set.add(s.stream);
+    }
+    return Array.from(set).sort();
+  }, [classes, students, selectedClassId]);
+
+  const uniqueSubjectCodes = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const sub of subjects) {
+      const upper = sub.code.toUpperCase();
+      if (!map.has(upper)) map.set(upper, sub.name);
+    }
+    return Array.from(map.entries()).map(([code, name]) => ({ code, name }));
+  }, [subjects]);
+
+  const handleToggleRole = (role: AccessRole) => {
+    const next = toggleArrayItem(selectedRoles, role);
+    if (next.length === 0) return; // keep at least one role
+    onChangeRoles(next);
+  };
+
+  const handleAddCustomCode = () => {
+    const clean = customSubjectCode.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 12);
+    if (!clean) return;
+    if (!selectedSubjectCodes.includes(clean)) {
+      onChangeSubjectCodes([...selectedSubjectCodes, clean]);
+    }
+    setCustomSubjectCode('');
+  };
+
+  return (
+    <div className="space-y-3">
+      <div>
+        <div className="text-[11px] font-bold uppercase tracking-wider text-[#475569] mb-1.5">
+          {isSw ? 'Chagua Wajibu (Unaweza kuchagua zaidi ya mmoja)' : 'Select Role(s) (Multi-role supported)'}
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {assignableRoles.map((role) => {
+            const active = selectedRoles.includes(role);
+            return (
+              <button
+                key={role}
+                type="button"
+                onClick={() => handleToggleRole(role)}
+                className={`min-h-[34px] px-3 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-[#0F4C5C] border-[#0F4C5C] text-white'
+                    : 'bg-white border-[#CBD5E1] text-[#334155] hover:bg-[#F1F5F9]'
+                }`}
+              >
+                {active ? '✓ ' : ''}
+                {isSw ? ROLE_META[role].sw : ROLE_META[role].en}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {needsClass && (
+        <div className="p-3 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label className="block text-[11px] font-bold text-[#1E40AF] mb-1">
+              {isSw ? 'Darasa analosimamia (Mwalimu wa Darasa)' : 'Assigned Class (Class Teacher)'}
+            </label>
+            <select
+              value={selectedClassId}
+              onChange={(e) => {
+                onChangeClassId(e.target.value);
+                onChangeStream('');
+              }}
+              className="w-full min-h-[38px] px-2.5 rounded-lg border border-[#93C5FD] bg-white text-xs font-semibold"
+            >
+              <option value="">{isSw ? '— Chagua darasa —' : '— Select class —'}</option>
+              {classes.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                  {c.stream ? ` ${c.stream}` : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold text-[#1E40AF] mb-1">
+              {isSw ? 'Mkondo (hiari)' : 'Stream (optional)'}
+            </label>
+            <select
+              value={selectedStream}
+              onChange={(e) => onChangeStream(e.target.value)}
+              disabled={!selectedClassId}
+              className="w-full min-h-[38px] px-2.5 rounded-lg border border-[#93C5FD] bg-white text-xs font-semibold disabled:opacity-60"
+            >
+              <option value="">{isSw ? 'Mikondo yote ya darasa' : 'All streams in class'}</option>
+              {availableStreams.map((st) => (
+                <option key={st} value={st}>
+                  {st}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      )}
+
+      {needsSubject && (
+        <div className="p-3 rounded-lg bg-[#F0FDF4] border border-[#BBF7D0] space-y-2">
+          <div className="text-[11px] font-bold text-[#166534]">
+            {isSw
+              ? 'Somo / Masomo anayofundisha (Mwalimu wa Somo)'
+              : 'Assigned Subject(s) (Subject Teacher)'}
+          </div>
+          {uniqueSubjectCodes.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {uniqueSubjectCodes.map((sub) => {
+                const active = selectedSubjectCodes.includes(sub.code);
+                return (
+                  <button
+                    key={sub.code}
+                    type="button"
+                    onClick={() =>
+                      onChangeSubjectCodes(toggleArrayItem(selectedSubjectCodes, sub.code))
+                    }
+                    className={`min-h-[30px] px-2.5 rounded-md border text-[11px] font-semibold cursor-pointer ${
+                      active
+                        ? 'bg-[#15803D] border-[#15803D] text-white'
+                        : 'bg-white border-[#86EFAC] text-[#14532D] hover:bg-[#DCFCE7]'
+                    }`}
+                  >
+                    <span className="font-mono">{sub.code}</span> · {sub.name}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={customSubjectCode}
+              onChange={(e) => setCustomSubjectCode(e.target.value.toUpperCase())}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleAddCustomCode();
+                }
+              }}
+              placeholder={isSw ? 'Ongeza kodi ya somo (mf. MATH)' : 'Add subject code (e.g. MATH)'}
+              maxLength={12}
+              className="flex-1 min-h-[34px] px-2.5 rounded-md border border-[#86EFAC] bg-white text-xs font-mono uppercase"
+            />
+            <button
+              type="button"
+              onClick={handleAddCustomCode}
+              className="min-h-[34px] px-3 rounded-md bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-semibold cursor-pointer"
+            >
+              {isSw ? 'Ongeza' : 'Add'}
+            </button>
+          </div>
+          {selectedSubjectCodes.length > 0 && (
+            <div className="flex flex-wrap gap-1 pt-0.5">
+              {selectedSubjectCodes.map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() =>
+                    onChangeSubjectCodes(selectedSubjectCodes.filter((c) => c !== code))
+                  }
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#DCFCE7] text-[#166534] text-[11px] font-mono font-bold cursor-pointer hover:bg-[#BBF7D0]"
+                >
+                  {code} ×
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
 export const SchoolMembersSettingsCard: React.FC = () => {
   const {
     user,
     schoolId,
     isSchoolOwner,
     membership,
-    serverRole,
+    serverRoles,
     sharedSchool,
     schoolMembers,
+    schoolInvites,
     joinRequests,
+    classes,
+    subjects,
+    students,
     profile,
     language,
     notify,
   } = useApp();
   const isSw = language === 'SW';
   const schoolName = profile?.schoolName || 'EMA School';
-  const isAdmin = isSchoolOwner || serverRole === 'HEAD_OF_SCHOOL' || serverRole === 'ACADEMIC';
-  const isHead = isSchoolOwner || serverRole === 'HEAD_OF_SCHOOL';
+  const isAdmin = isSchoolOwner || isAdminRoles(serverRoles);
+  const isHead = isSchoolOwner || serverRoles.includes('HEAD_OF_SCHOOL');
 
   const [enabling, setEnabling] = useState(false);
   const [codeDraft, setCodeDraft] = useState('');
   const [savingCode, setSavingCode] = useState(false);
-  const [copiedCode, setCopiedCode] = useState(false);
+  const [copiedKey, setCopiedKey] = useState('');
 
+  // Direct Invite Link Builder state
+  const [inviteLabel, setInviteLabel] = useState('');
+  const [inviteRoles, setInviteRoles] = useState<AccessRole[]>(['SUBJECT_TEACHER']);
+  const [inviteClassId, setInviteClassId] = useState('');
+  const [inviteStream, setInviteStream] = useState('');
+  const [inviteSubjectCodes, setInviteSubjectCodes] = useState<string[]>([]);
+  const [inviteMaxUses, setInviteMaxUses] = useState(1);
+  const [creatingInvite, setCreatingInvite] = useState(false);
+  const [lastCreatedToken, setLastCreatedToken] = useState('');
+  const [customBaseUrl, setCustomBaseUrl] = useState<string>(() => getInviteBaseUrl());
+  const [baseUrlDraft, setBaseUrlDraft] = useState<string>(() => getInviteBaseUrl());
+  const [baseUrlError, setBaseUrlError] = useState('');
+
+  const activeBaseUrl = useMemo(() => {
+    if (customBaseUrl) return customBaseUrl;
+    if (typeof window !== 'undefined') return window.location.origin;
+    return '';
+  }, [customBaseUrl]);
+  const usingPreviewLink = isPreviewHost(activeBaseUrl);
+  const lastCreatedUrl = useMemo(() => {
+    if (!lastCreatedToken || !schoolId) return '';
+    return buildInviteUrl(schoolId, lastCreatedToken, customBaseUrl);
+  }, [lastCreatedToken, schoolId, customBaseUrl]);
+
+  // Add Member by Email state
   const [memberEmail, setMemberEmail] = useState('');
   const [memberName, setMemberName] = useState('');
-  const [memberRole, setMemberRole] = useState<AccessRole>('SUBJECT_TEACHER');
+  const [memberRoles, setMemberRoles] = useState<AccessRole[]>(['SUBJECT_TEACHER']);
+  const [memberClassId, setMemberClassId] = useState('');
+  const [memberStream, setMemberStream] = useState('');
+  const [memberSubjectCodes, setMemberSubjectCodes] = useState<string[]>([]);
   const [savingMember, setSavingMember] = useState(false);
+
+  // Edit Existing Member modal state
+  const [editingMember, setEditingMember] = useState<SchoolMember | null>(null);
+  const [editRoles, setEditRoles] = useState<AccessRole[]>(['SUBJECT_TEACHER']);
+  const [editClassId, setEditClassId] = useState('');
+  const [editStream, setEditStream] = useState('');
+  const [editSubjectCodes, setEditSubjectCodes] = useState<string[]>([]);
+  const [updatingMember, setUpdatingMember] = useState(false);
+
   const [deleteTarget, setDeleteTarget] = useState<SchoolMember | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [requestRoleMap, setRequestRoleMap] = useState<Record<string, AccessRole>>({});
@@ -226,13 +509,18 @@ export const SchoolMembersSettingsCard: React.FC = () => {
 
   const assignableRoles: readonly AccessRole[] = useMemo(
     () =>
-      isHead
-        ? ACCESS_ROLE_ORDER
-        : ACCESS_ROLE_ORDER.filter((r) => r !== 'HEAD_OF_SCHOOL'),
+      isHead ? ACCESS_ROLE_ORDER : ACCESS_ROLE_ORDER.filter((r) => r !== 'HEAD_OF_SCHOOL'),
     [isHead]
   );
 
-  // Linked non-admin member view
+  const classNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const c of classes) {
+      map.set(c.id, `${c.name}${c.stream ? ` ${c.stream}` : ''}`);
+    }
+    return map;
+  }, [classes]);
+
   if (!isAdmin && membership) {
     return (
       <section className="bg-emerald-50 border border-emerald-200 rounded-xl p-5 flex items-start gap-3">
@@ -241,17 +529,90 @@ export const SchoolMembersSettingsCard: React.FC = () => {
         </div>
         <div>
           <h2 className="text-sm sm:text-base font-bold text-emerald-950">
-            {isSw ? 'Umeunganishwa kwenye Mfumo wa Pamoja wa Shule' : 'Connected to Shared School Workspace'}
+            {isSw
+              ? 'Umeunganishwa kwenye Mfumo wa Pamoja wa Shule'
+              : 'Connected to Shared School Workspace'}
           </h2>
           <p className="text-xs sm:text-sm text-emerald-800 mt-1">
             {isSw
-              ? `Shule: ${membership.schoolName || schoolName} · Wajibu wako: ${ROLE_META[membership.role].sw}`
-              : `School: ${membership.schoolName || schoolName} · Your role: ${ROLE_META[membership.role].en}`}
+              ? `Shule: ${membership.schoolName || schoolName} · Wajibu wako: ${formatRolesLabel(serverRoles, language)}`
+              : `School: ${membership.schoolName || schoolName} · Your role(s): ${formatRolesLabel(serverRoles, language)}`}
           </p>
         </div>
       </section>
     );
   }
+
+  const copyText = async (text: string, key: string, msgSw: string, msgEn: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      window.setTimeout(() => setCopiedKey(''), 1800);
+      notify(isSw ? msgSw : msgEn, 'success');
+    } catch {
+      notify(isSw ? 'Imeshindwa kunakili.' : 'Failed to copy.', 'error');
+    }
+  };
+
+  const shareInviteLink = async (url: string, label: string) => {
+    const shareText = isSw
+      ? `${schoolName} — Mfumo wa Usimamizi wa Shule (${label}).\nFungua link hii na uingie moja kwa moja kwa Gmail yako:\n${url}`
+      : `${schoolName} — School Management System (${label}).\nOpen this link to join directly with your Gmail:\n${url}`;
+
+    const nav = navigator as Navigator & { share?: (d: ShareData) => Promise<void> };
+    if (typeof nav.share === 'function') {
+      try {
+        await nav.share({ title: `${schoolName} (${label})`, text: shareText, url });
+        return;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+      }
+    }
+    await copyText(shareText, `share-${url}`, 'Ujumbe wa mwaliko umenakiliwa!', 'Invite message copied!');
+  };
+
+  const handleSaveBaseUrl = () => {
+    const res = setInviteBaseUrl(baseUrlDraft);
+    if (!res.ok) {
+      const msg = isSw
+        ? 'Anwani lazima iwe tovuti kamili yenye nukta (mf. https://emaussts.co.tz). Jina pekee kama "EMA USSTS" haliwezi kufungua mfumo kwenye simu ya mwalimu.'
+        : 'Enter a real website address with a domain (e.g. https://emaussts.co.tz). A plain name like "EMA USSTS" cannot open the app on a teacher phone.';
+      setBaseUrlError(msg);
+      notify(
+        isSw
+          ? 'Weka anwani sahihi ya tovuti (mf. https://emaussts.co.tz).'
+          : 'Enter a valid website address (e.g. https://emaussts.co.tz).',
+        'error'
+      );
+      return;
+    }
+    setBaseUrlError('');
+    setCustomBaseUrl(res.baseUrl);
+    setBaseUrlDraft(res.baseUrl);
+    notify(
+      res.baseUrl
+        ? isSw
+          ? `Anwani ya mfumo imehifadhiwa: ${res.baseUrl}`
+          : `System URL saved: ${res.baseUrl}`
+        : isSw
+          ? 'Link zitarudi kutumia anwani ya sasa ya mfumo.'
+          : 'Links will use the current browser address.',
+      'success'
+    );
+  };
+
+  const handleResetBaseUrl = () => {
+    setInviteBaseUrl('');
+    setBaseUrlError('');
+    setCustomBaseUrl('');
+    setBaseUrlDraft('');
+    notify(
+      isSw
+        ? 'Link zimerudi kutumia anwani ya sasa ya mfumo.'
+        : 'Links reset to the current browser address.',
+      'info'
+    );
+  };
 
   const handleEnableShared = async () => {
     if (!user?.uid || !user.email) return;
@@ -277,18 +638,6 @@ export const SchoolMembersSettingsCard: React.FC = () => {
       );
     } finally {
       setEnabling(false);
-    }
-  };
-
-  const handleCopyCode = async () => {
-    if (!sharedSchool?.joinCode) return;
-    try {
-      await navigator.clipboard.writeText(sharedSchool.joinCode);
-      setCopiedCode(true);
-      window.setTimeout(() => setCopiedCode(false), 1800);
-      notify(isSw ? 'Msimbo umenakiliwa.' : 'Join code copied.', 'success');
-    } catch {
-      // ignore
     }
   };
 
@@ -328,76 +677,161 @@ export const SchoolMembersSettingsCard: React.FC = () => {
     }
   };
 
+  const handleCreateInvite = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user?.uid || !schoolId) return;
+    if (inviteRoles.length === 0) {
+      notify(isSw ? 'Chagua angalau wajibu mmoja.' : 'Pick at least one role.', 'error');
+      return;
+    }
+    setCreatingInvite(true);
+    try {
+      const { invite } = await createSchoolInvite({
+        schoolId,
+        schoolName,
+        createdByUid: user.uid,
+        label: inviteLabel.trim() || formatRolesLabel(inviteRoles, language),
+        roles: inviteRoles,
+        assignedClassId: inviteRoles.includes('CLASS_TEACHER') ? inviteClassId : '',
+        assignedStream: inviteRoles.includes('CLASS_TEACHER') ? inviteStream : '',
+        assignedSubjectCodes: inviteRoles.includes('SUBJECT_TEACHER') ? inviteSubjectCodes : [],
+        maxUses: inviteMaxUses,
+      });
+      setLastCreatedToken(invite.token);
+      setInviteLabel('');
+      notify(
+        isSw
+          ? 'Link ya kujiunga imetengenezwa! Unaweza kuinakili au kuituma kwa mwalimu.'
+          : 'Invite link created! Copy or share it directly with the teacher.',
+        'success'
+      );
+    } catch (error) {
+      console.error('createSchoolInvite error:', error);
+      notify(isSw ? 'Imeshindwa kutengeneza link.' : 'Failed to create invite link.', 'error');
+    } finally {
+      setCreatingInvite(false);
+    }
+  };
+
+  const handleToggleInvite = async (inv: SchoolInvite) => {
+    if (!schoolId) return;
+    try {
+      await toggleSchoolInviteActive({ schoolId, token: inv.token, active: !inv.active });
+      notify(
+        !inv.active
+          ? isSw
+            ? 'Link imewashwa tena.'
+            : 'Invite link reactivated.'
+          : isSw
+            ? 'Link imezimwa.'
+            : 'Invite link paused.',
+        'info'
+      );
+    } catch {
+      notify(isSw ? 'Imeshindwa kubadili hali ya link.' : 'Failed to update invite link.', 'error');
+    }
+  };
+
+  const handleDeleteInvite = async (inv: SchoolInvite) => {
+    if (!schoolId) return;
+    try {
+      await deleteSchoolInvite({ schoolId, token: inv.token });
+      notify(isSw ? 'Link imefutwa.' : 'Invite link deleted.', 'info');
+    } catch {
+      notify(isSw ? 'Imeshindwa kufuta link.' : 'Failed to delete invite link.', 'error');
+    }
+  };
+
   const handleAddMember = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user?.uid || !schoolId) return;
     const cleanEmail = memberEmail.trim().toLowerCase();
     if (!cleanEmail || !cleanEmail.includes('@')) {
-      notify(
-        isSw ? 'Weka anwani sahihi ya Gmail.' : 'Enter a valid Gmail address.',
-        'error'
-      );
+      notify(isSw ? 'Weka anwani sahihi ya Gmail.' : 'Enter a valid Gmail address.', 'error');
       return;
     }
     setSavingMember(true);
     try {
       const existing = schoolMembers.find((m) => m.email === cleanEmail);
+      const roles = normalizeRoles(primaryRoleFromRoles(memberRoles), memberRoles);
       await upsertSchoolMember({
         schoolId,
         schoolName,
         addedByUid: user.uid,
         email: cleanEmail,
         displayName: memberName.trim() || cleanEmail.split('@')[0],
-        role: memberRole,
+        role: primaryRoleFromRoles(roles),
+        roles,
         status: 'ACTIVE',
+        assignedClassId: roles.includes('CLASS_TEACHER') ? memberClassId : '',
+        assignedStream: roles.includes('CLASS_TEACHER') ? memberStream : '',
+        assignedSubjectCodes: roles.includes('SUBJECT_TEACHER') ? memberSubjectCodes : [],
         isExisting: Boolean(existing),
       });
       setMemberEmail('');
       setMemberName('');
+      setMemberClassId('');
+      setMemberStream('');
+      setMemberSubjectCodes([]);
       notify(
         isSw
-          ? `Imeongezwa: ${cleanEmail} (${ROLE_META[memberRole].sw})`
-          : `Saved: ${cleanEmail} (${ROLE_META[memberRole].en})`,
+          ? `Imeongezwa: ${cleanEmail} (${formatRolesLabel(roles, language)})`
+          : `Saved: ${cleanEmail} (${formatRolesLabel(roles, language)})`,
         'success'
       );
     } catch {
-      notify(
-        isSw ? 'Imeshindwa kuhifadhi mwanachama.' : 'Failed to save member.',
-        'error'
-      );
+      notify(isSw ? 'Imeshindwa kuhifadhi mwanachama.' : 'Failed to save member.', 'error');
     } finally {
       setSavingMember(false);
     }
   };
 
-  const handleChangeMemberRole = async (member: SchoolMember, nextRole: AccessRole) => {
-    if (!user?.uid || !schoolId) return;
+  const openEditMember = (member: SchoolMember) => {
+    const roles = normalizeRoles(member.role, member.roles);
+    setEditingMember(member);
+    setEditRoles(roles);
+    setEditClassId(member.assignedClassId || '');
+    setEditStream(member.assignedStream || '');
+    setEditSubjectCodes(member.assignedSubjectCodes || []);
+  };
+
+  const handleSaveEditMember = async () => {
+    if (!user?.uid || !schoolId || !editingMember) return;
+    setUpdatingMember(true);
     try {
+      const roles = normalizeRoles(primaryRoleFromRoles(editRoles), editRoles);
       await upsertSchoolMember({
         schoolId,
         schoolName,
         addedByUid: user.uid,
-        email: member.email,
-        displayName: member.displayName,
-        role: nextRole,
-        status: member.status,
-        assignedClassId: member.assignedClassId,
+        email: editingMember.email,
+        displayName: editingMember.displayName,
+        role: primaryRoleFromRoles(roles),
+        roles,
+        status: editingMember.status,
+        assignedClassId: roles.includes('CLASS_TEACHER') ? editClassId : '',
+        assignedStream: roles.includes('CLASS_TEACHER') ? editStream : '',
+        assignedSubjectCodes: roles.includes('SUBJECT_TEACHER') ? editSubjectCodes : [],
         isExisting: true,
       });
+      setEditingMember(null);
       notify(
         isSw
-          ? `Wajibu wa ${member.displayName} umebadilishwa.`
-          : `Updated role for ${member.displayName}.`,
+          ? `Wajibu wa ${editingMember.displayName} umesasishwa.`
+          : `Updated role & scope for ${editingMember.displayName}.`,
         'success'
       );
     } catch {
       notify(isSw ? 'Imeshindwa kubadili wajibu.' : 'Failed to update role.', 'error');
+    } finally {
+      setUpdatingMember(false);
     }
   };
 
   const handleToggleStatus = async (member: SchoolMember) => {
     if (!user?.uid || !schoolId) return;
     const nextStatus = member.status === 'ACTIVE' ? 'REVOKED' : 'ACTIVE';
+    const roles = normalizeRoles(member.role, member.roles);
     try {
       await upsertSchoolMember({
         schoolId,
@@ -405,9 +839,12 @@ export const SchoolMembersSettingsCard: React.FC = () => {
         addedByUid: user.uid,
         email: member.email,
         displayName: member.displayName,
-        role: member.role,
+        role: primaryRoleFromRoles(roles),
+        roles,
         status: nextStatus,
         assignedClassId: member.assignedClassId,
+        assignedStream: member.assignedStream,
+        assignedSubjectCodes: member.assignedSubjectCodes,
         isExisting: true,
       });
       notify(
@@ -450,6 +887,7 @@ export const SchoolMembersSettingsCard: React.FC = () => {
         adminUid: user.uid,
         request: req,
         assignedRole: chosenRole,
+        assignedRoles: [chosenRole],
         existingMember: exists,
       });
       notify(
@@ -484,33 +922,32 @@ export const SchoolMembersSettingsCard: React.FC = () => {
 
   return (
     <section className="bg-white border border-[#C7D4D8] rounded-xl p-5 sm:p-6 space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#34D399] to-[#059669] text-white flex items-center justify-center shrink-0 shadow-sm">
-            <Users className="w-5 h-5" />
-          </div>
-          <div>
-            <h2 className="text-base font-bold text-[#142024]">
-              {isSw ? 'Mfumo wa Pamoja wa Shule (Email & Wajibu)' : 'Shared School Members (Email & Roles)'}
-            </h2>
-            <p className="text-xs sm:text-sm text-[#526369] mt-0.5">
-              {isSw
-                ? 'Taarifa zako zilizopo hazitafutwa — zinabaki salama ndani ya Firebase yako huku walimu walioidhinishwa wakiingia kwa Gmail zao.'
-                : 'Your existing data stays intact in your Firebase database while approved teachers sign in with their own Gmail accounts.'}
-            </p>
-          </div>
+      <div className="flex items-start gap-3">
+        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#34D399] to-[#059669] text-white flex items-center justify-center shrink-0 shadow-sm">
+          <Users className="w-5 h-5" />
+        </div>
+        <div>
+          <h2 className="text-base font-bold text-[#142024]">
+            {isSw
+              ? 'Mfumo wa Pamoja wa Shule (Link, Email & Wajibu)'
+              : 'Shared School Members (Invite Links, Email & Roles)'}
+          </h2>
+          <p className="text-xs sm:text-sm text-[#526369] mt-0.5">
+            {isSw
+              ? 'Tengeneza link ya mwalimu kuingia moja kwa moja na umpangie wajibu (Mwalimu wa Darasa, Somo au vyote). Mkuu wa Shule na Taaluma wanaweza kufuta au kubadili wajibu wakati wowote.'
+              : 'Create direct invite links with assigned roles (Class Teacher, Subject Teacher, or both). Both Head of School and Academic can edit or remove teachers anytime.'}
+          </p>
         </div>
       </div>
 
-      {/* Activation state */}
       {!sharedSchool ? (
         <div className="space-y-4">
           {isSchoolOwner && (
             <div className="p-4 rounded-xl border border-[#86EFAC] bg-[#F0FDF4] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="text-xs sm:text-sm text-[#166534] leading-relaxed">
                 {isSw
-                  ? 'Bonyeza hapa kuwasha ushirikiano wa pamoja wa shule na kutengeneza Msimbo wa Kujiunga.'
-                  : 'Click here to activate shared school collaboration and generate your school join code.'}
+                  ? 'Bonyeza hapa kuwasha ushirikiano wa pamoja wa shule ili uanze kutengeneza link za walimu.'
+                  : 'Click here to activate shared school collaboration and start creating invite links.'}
               </div>
               <button
                 type="button"
@@ -531,31 +968,332 @@ export const SchoolMembersSettingsCard: React.FC = () => {
               </button>
             </div>
           )}
-
-          {/* Also allow joining someone else's school if this user is actually a teacher */}
           <JoinSchoolCard compact />
         </div>
       ) : (
-        <div className="space-y-5">
+        <div className="space-y-6">
+          {/* Direct Invite Link Builder */}
+          <form
+            onSubmit={handleCreateInvite}
+            className="p-4 sm:p-5 rounded-xl border border-[#99F6E4] bg-[#F0FDFA] space-y-4"
+          >
+            <div className="flex items-start gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-[#0D9488] text-white flex items-center justify-center shrink-0">
+                <Link2 className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-[#134E4A]">
+                  {isSw
+                    ? 'Tengeneza Link ya Kujiunga Moja kwa Moja'
+                    : 'Generate Direct Join Invite Link'}
+                </h3>
+                <p className="text-xs text-[#115E59]">
+                  {isSw
+                    ? 'Mwalimu akifungua link hii na kuingia kwa Gmail yake, anaingia moja kwa moja na wajibu uliompangia.'
+                    : 'When a teacher opens this link and signs in with Google, they join immediately with the exact role(s) you assign.'}
+                </p>
+              </div>
+            </div>
+
+            {/* System Domain / Base URL setting */}
+            <div className="p-3 rounded-lg bg-white/90 border border-[#99F6E4] space-y-2">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#134E4A]">
+                <Globe className="w-3.5 h-3.5 text-[#0D9488]" />
+                <span>
+                  {isSw
+                    ? 'Anwani ya Mfumo (Domain / Link ya Tovuti ya Shule)'
+                    : 'System Address (School Domain / Published URL)'}
+                </span>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  inputMode="url"
+                  value={baseUrlDraft}
+                  onChange={(e) => {
+                    setBaseUrlDraft(e.target.value);
+                    if (baseUrlError) setBaseUrlError('');
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleSaveBaseUrl();
+                    }
+                  }}
+                  placeholder={isSw ? 'mf. https://emaussts.co.tz (au link iliyochapishwa)' : 'e.g. https://emaussts.co.tz (or published URL)'}
+                  className={`flex-1 min-h-[38px] px-3 rounded-lg border bg-white text-xs sm:text-sm outline-none ${
+                    baseUrlError ? 'border-[#DC2626] focus:border-[#DC2626]' : 'border-[#CBD5E1] focus:border-[#0D9488]'
+                  }`}
+                />
+                <button
+                  type="button"
+                  onClick={handleSaveBaseUrl}
+                  className="min-h-[38px] px-4 rounded-lg bg-[#142024] hover:bg-[#0F172A] text-white text-xs font-semibold cursor-pointer shrink-0"
+                >
+                  {isSw ? 'Hifadhi Anwani' : 'Save Address'}
+                </button>
+                {customBaseUrl && (
+                  <button
+                    type="button"
+                    onClick={handleResetBaseUrl}
+                    className="min-h-[38px] px-3 rounded-lg border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] text-[#334155] text-xs font-semibold cursor-pointer shrink-0"
+                  >
+                    {isSw ? 'Rudisha' : 'Reset'}
+                  </button>
+                )}
+              </div>
+              {baseUrlError && (
+                <p className="text-[11px] text-[#991B1B] bg-[#FEE2E2] border border-[#FCA5A5] rounded-md px-2.5 py-1.5 leading-relaxed">
+                  {baseUrlError}
+                </p>
+              )}
+              {usingPreviewLink ? (
+                <p className="text-[11px] text-[#92400E] bg-[#FEF3C7] border border-[#FCD34D] rounded-md px-2.5 py-1.5 leading-relaxed">
+                  {isSw
+                    ? 'Link za walimu zinabadilishwa kiotomatiki kwenda anwani ya kushiriki (ais-pre) ili zifunguke kwenye simu za walimu. Ili link ionyeshe jina la shule/mfumo wako pekee, chapisha mfumo au unganisha domain yako kisha uiweke hapa juu.'
+                    : 'Teacher links automatically use the shareable URL (ais-pre) so they open on teacher phones. To show only your school/system name, publish the app or connect your custom domain and paste it above.'}
+                </p>
+              ) : (
+                <p className="text-[11px] text-[#0F766E]">
+                  {isSw
+                    ? `Link zote za walimu zitatumia: ${activeBaseUrl}`
+                    : `All teacher invite links will use: ${activeBaseUrl}`}
+                </p>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <input
+                type="text"
+                value={inviteLabel}
+                onChange={(e) => setInviteLabel(e.target.value)}
+                placeholder={isSw ? 'Jina / Maelezo (mf. Mwalimu Juma - Form 1A)' : 'Label (e.g. Mr. Juma - Form 1A)'}
+                maxLength={80}
+                className="sm:col-span-2 min-h-[40px] px-3 rounded-lg border border-[#99F6E4] bg-white text-sm outline-none focus:border-[#0D9488]"
+              />
+              <select
+                value={inviteMaxUses}
+                onChange={(e) => setInviteMaxUses(Number(e.target.value))}
+                className="min-h-[40px] px-3 rounded-lg border border-[#99F6E4] bg-white text-xs font-semibold outline-none focus:border-[#0D9488]"
+              >
+                <option value={1}>{isSw ? 'Matumizi: Mtu 1 tu (Salama zaidi)' : 'Limit: 1 person (Safest)'}</option>
+                <option value={5}>{isSw ? 'Matumizi: Hadi watu 5' : 'Limit: Up to 5 people'}</option>
+                <option value={10}>{isSw ? 'Matumizi: Hadi watu 10' : 'Limit: Up to 10 people'}</option>
+                <option value={30}>{isSw ? 'Matumizi: Hadi watu 30' : 'Limit: Up to 30 people'}</option>
+              </select>
+            </div>
+
+            <RoleScopePicker
+              isSw={isSw}
+              assignableRoles={assignableRoles}
+              selectedRoles={inviteRoles}
+              onChangeRoles={setInviteRoles}
+              selectedClassId={inviteClassId}
+              onChangeClassId={setInviteClassId}
+              selectedStream={inviteStream}
+              onChangeStream={setInviteStream}
+              selectedSubjectCodes={inviteSubjectCodes}
+              onChangeSubjectCodes={setInviteSubjectCodes}
+              classes={classes}
+              subjects={subjects}
+              students={students}
+            />
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="submit"
+                disabled={creatingInvite}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-5 rounded-lg bg-[#0F766E] hover:bg-[#115E59] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
+              >
+                <Link2 className="w-4 h-4" />
+                <span>
+                  {creatingInvite
+                    ? isSw
+                      ? 'Inatengeneza...'
+                      : 'Creating...'
+                    : isSw
+                      ? 'Tengeneza Link'
+                      : 'Create Invite Link'}
+                </span>
+              </button>
+
+              {lastCreatedUrl && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      copyText(
+                        lastCreatedUrl,
+                        'latest-url',
+                        'Link imenakiliwa! Mtumie mwalimu.',
+                        'Invite link copied!'
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-lg border border-[#0D9488] bg-white hover:bg-[#CCFBF1] text-[#0F766E] text-xs font-semibold cursor-pointer"
+                  >
+                    {copiedKey === 'latest-url' ? (
+                      <Check className="w-4 h-4" />
+                    ) : (
+                      <Copy className="w-4 h-4" />
+                    )}
+                    <span>{isSw ? 'Nakili Link' : 'Copy Link'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => shareInviteLink(lastCreatedUrl, formatRolesLabel(inviteRoles, language))}
+                    className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-semibold cursor-pointer"
+                  >
+                    <Share2 className="w-4 h-4" />
+                    <span>{isSw ? 'Tuma / Share' : 'Share Link'}</span>
+                  </button>
+                </>
+              )}
+            </div>
+
+            {lastCreatedUrl && (
+              <div className="p-2.5 rounded-lg bg-white border border-[#99F6E4] text-[11px] font-mono text-[#0F172A] break-all">
+                {lastCreatedUrl}
+              </div>
+            )}
+          </form>
+
+          {/* Active & Past Invite Links */}
+          {schoolInvites.length > 0 && (
+            <div className="space-y-2">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#526369]">
+                {isSw
+                  ? `Link Zilizotengenezwa (${schoolInvites.length})`
+                  : `Generated Invite Links (${schoolInvites.length})`}
+              </h3>
+              <div className="divide-y divide-[#E7EFF1] rounded-xl border border-[#CBD5E1] overflow-hidden">
+                {schoolInvites.map((inv) => {
+                  const url = buildInviteUrl(inv.schoolId, inv.token, customBaseUrl);
+                  const exhausted = inv.usedCount >= inv.maxUses;
+                  const roles = normalizeRoles(inv.role, inv.roles);
+                  const scopeParts: string[] = [];
+                  if (inv.assignedClassId) {
+                    const clsLabel = classNameById.get(inv.assignedClassId) || inv.assignedClassId;
+                    scopeParts.push(`${clsLabel}${inv.assignedStream ? ` ${inv.assignedStream}` : ''}`);
+                  }
+                  if (inv.assignedSubjectCodes && inv.assignedSubjectCodes.length > 0) {
+                    scopeParts.push(inv.assignedSubjectCodes.join(', '));
+                  }
+                  return (
+                    <div
+                      key={inv.token}
+                      className={`p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
+                        !inv.active || exhausted ? 'bg-[#F8FAFC]' : 'bg-white'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-xs sm:text-sm font-bold text-[#142024] truncate">
+                            {inv.label}
+                          </span>
+                          <span
+                            className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded ${
+                              exhausted
+                                ? 'bg-[#E2E8F0] text-[#475569]'
+                                : inv.active
+                                  ? 'bg-[#CCFBF1] text-[#0F766E]'
+                                  : 'bg-[#FEE2E2] text-[#991B1B]'
+                            }`}
+                          >
+                            {exhausted
+                              ? isSw
+                                ? `Imetumika (${inv.usedCount}/${inv.maxUses})`
+                                : `Used (${inv.usedCount}/${inv.maxUses})`
+                              : inv.active
+                                ? `${inv.usedCount}/${inv.maxUses}`
+                                : isSw
+                                  ? 'Imezimwa'
+                                  : 'Paused'}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[#526369] mt-0.5">
+                          {formatRolesLabel(roles, language)}
+                          {scopeParts.length > 0 ? ` · ${scopeParts.join(' · ')}` : ''}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        {inv.active && !exhausted && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                copyText(url, inv.token, 'Link imenakiliwa.', 'Link copied.')
+                              }
+                              className="inline-flex items-center gap-1 min-h-[32px] px-2.5 rounded-lg border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] text-xs font-semibold cursor-pointer"
+                            >
+                              {copiedKey === inv.token ? (
+                                <Check className="w-3.5 h-3.5 text-[#059669]" />
+                              ) : (
+                                <Copy className="w-3.5 h-3.5" />
+                              )}
+                              <span>{isSw ? 'Nakili' : 'Copy'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => shareInviteLink(url, inv.label)}
+                              className="inline-flex items-center gap-1 min-h-[32px] px-2.5 rounded-lg bg-[#DCFCE7] hover:bg-[#BBF7D0] text-[#166534] text-xs font-semibold cursor-pointer"
+                            >
+                              <Share2 className="w-3.5 h-3.5" />
+                              <span>{isSw ? 'Share' : 'Share'}</span>
+                            </button>
+                          </>
+                        )}
+                        {!exhausted && (
+                          <button
+                            type="button"
+                            onClick={() => handleToggleInvite(inv)}
+                            title={inv.active ? 'Pause' : 'Resume'}
+                            className="min-w-[32px] min-h-[32px] rounded-lg border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] flex items-center justify-center cursor-pointer"
+                          >
+                            {inv.active ? (
+                              <PauseCircle className="w-3.5 h-3.5 text-[#B45309]" />
+                            ) : (
+                              <PlayCircle className="w-3.5 h-3.5 text-[#059669]" />
+                            )}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteInvite(inv)}
+                          aria-label="Delete invite"
+                          className="min-w-[32px] min-h-[32px] rounded-lg border border-[#FECACA] bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#B91C1C] flex items-center justify-center cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* School Join Code bar */}
           <div className="p-4 rounded-xl border border-[#BAE6FD] bg-[#F0F9FF] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <KeyRound className="w-5 h-5 text-[#0284C7] shrink-0" />
               <div>
                 <div className="text-[11px] font-bold uppercase tracking-wider text-[#0369A1]">
-                  {isSw ? 'Msimbo wa Kujiunga na Shule' : 'School Join Code'}
+                  {isSw ? 'Msimbo wa Kuomba Kujiunga (Hiari)' : 'School Join Request Code (Optional)'}
                 </div>
                 <div className="flex items-center gap-2 mt-0.5">
-                  <span className="text-xl font-black font-mono tracking-widest text-[#0F172A]">
+                  <span className="text-lg font-black font-mono tracking-widest text-[#0F172A]">
                     {sharedSchool.joinCode}
                   </span>
                   <button
                     type="button"
-                    onClick={handleCopyCode}
+                    onClick={() =>
+                      copyText(sharedSchool.joinCode, 'code', 'Msimbo umenakiliwa.', 'Join code copied.')
+                    }
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#7DD3FC] bg-white hover:bg-[#E0F2FE] text-[#0369A1] text-xs font-semibold cursor-pointer"
                   >
-                    {copiedCode ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copiedCode ? (isSw ? 'Imenakiliwa' : 'Copied') : isSw ? 'Nakili' : 'Copy'}</span>
+                    {copiedKey === 'code' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{isSw ? 'Nakili' : 'Copy'}</span>
                   </button>
                 </div>
               </div>
@@ -653,7 +1391,7 @@ export const SchoolMembersSettingsCard: React.FC = () => {
             </div>
           )}
 
-          {/* Add / Pre-Approve Member Form */}
+          {/* Pre-Approve Member by Gmail Form */}
           <form
             onSubmit={handleAddMember}
             className="p-4 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] space-y-3"
@@ -662,11 +1400,11 @@ export const SchoolMembersSettingsCard: React.FC = () => {
               <UserPlus className="w-4 h-4 text-[#0F4C5C]" />
               <span>
                 {isSw
-                  ? 'Ongeza / Idhinisha Mwalimu au Mzazi kwa Gmail'
-                  : 'Pre-Approve Teacher or Parent by Gmail'}
+                  ? 'Au Ongeza Mwalimu Moja kwa Moja kwa Gmail'
+                  : 'Or Pre-Approve Teacher Directly by Gmail'}
               </span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <input
                 type="email"
                 required
@@ -683,46 +1421,67 @@ export const SchoolMembersSettingsCard: React.FC = () => {
                 maxLength={80}
                 className="min-h-[40px] px-3 rounded-lg border border-[#CBD5E1] bg-white text-sm outline-none focus:border-[#0284C7]"
               />
-              <select
-                value={memberRole}
-                onChange={(e) => setMemberRole(e.target.value as AccessRole)}
-                className="min-h-[40px] px-3 rounded-lg border border-[#CBD5E1] bg-white text-sm outline-none focus:border-[#0284C7]"
-              >
-                {assignableRoles.map((r) => (
-                  <option key={r} value={r}>
-                    {isSw ? ROLE_META[r].sw : ROLE_META[r].en}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="submit"
-                disabled={savingMember}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 rounded-lg bg-[#0F4C5C] hover:bg-[#0B3A46] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
-              >
-                <UserPlus className="w-4 h-4" />
-                <span>{savingMember ? (isSw ? 'Inahifadhi...' : 'Saving...') : isSw ? 'Ongeza' : 'Add'}</span>
-              </button>
             </div>
+
+            <RoleScopePicker
+              isSw={isSw}
+              assignableRoles={assignableRoles}
+              selectedRoles={memberRoles}
+              onChangeRoles={setMemberRoles}
+              selectedClassId={memberClassId}
+              onChangeClassId={setMemberClassId}
+              selectedStream={memberStream}
+              onChangeStream={setMemberStream}
+              selectedSubjectCodes={memberSubjectCodes}
+              onChangeSubjectCodes={setMemberSubjectCodes}
+              classes={classes}
+              subjects={subjects}
+              students={students}
+            />
+
+            <button
+              type="submit"
+              disabled={savingMember}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-5 rounded-lg bg-[#0F4C5C] hover:bg-[#0B3A46] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
+            >
+              <UserPlus className="w-4 h-4" />
+              <span>{savingMember ? (isSw ? 'Inahifadhi...' : 'Saving...') : isSw ? 'Ongeza Mwalimu' : 'Add Member'}</span>
+            </button>
           </form>
 
-          {/* Members List */}
+          {/* Approved Members List */}
           <div className="space-y-2">
             <h3 className="text-xs font-bold uppercase tracking-wider text-[#526369]">
               {isSw
-                ? `Wanachama Walioidhinishwa (${schoolMembers.length})`
-                : `Approved Members (${schoolMembers.length})`}
+                ? `Walimu & Wanachama Walioidhinishwa (${schoolMembers.length})`
+                : `Approved Teachers & Members (${schoolMembers.length})`}
             </h3>
             {schoolMembers.length === 0 ? (
               <div className="p-5 rounded-xl border border-dashed border-[#CBD5E1] text-center text-xs sm:text-sm text-[#526369]">
                 {isSw
-                  ? 'Bado hujaongeza email ya mwalimu mwingine. Tumia fomu hapo juu au wape Msimbo wa Shule.'
-                  : 'No additional members approved yet. Use the form above or share your school join code.'}
+                  ? 'Bado hakuna mwalimu mwingine aliyejiunga. Tengeneza link hapo juu umtumie.'
+                  : 'No additional members yet. Generate an invite link above to invite a teacher.'}
               </div>
             ) : (
               <div className="divide-y divide-[#E7EFF1] rounded-xl border border-[#CBD5E1] overflow-hidden">
                 {schoolMembers.map((member) => {
-                  const lockedHead = !isHead && member.role === 'HEAD_OF_SCHOOL';
+                  const memberRoleList = normalizeRoles(member.role, member.roles);
+                  const isMemberHead = memberRoleList.includes('HEAD_OF_SCHOOL');
+                  const lockedHead = !isHead && isMemberHead;
                   const isSelf = member.email === user?.email?.toLowerCase();
+                  const scopeDetails: string[] = [];
+                  if (member.assignedClassId) {
+                    const clsLabel = classNameById.get(member.assignedClassId) || member.assignedClassId;
+                    scopeDetails.push(
+                      `${isSw ? 'Darasa' : 'Class'}: ${clsLabel}${member.assignedStream ? ` ${member.assignedStream}` : ''}`
+                    );
+                  }
+                  if (member.assignedSubjectCodes && member.assignedSubjectCodes.length > 0) {
+                    scopeDetails.push(
+                      `${isSw ? 'Somo' : 'Subject'}: ${member.assignedSubjectCodes.join(', ')}`
+                    );
+                  }
+
                   return (
                     <div
                       key={member.id}
@@ -731,12 +1490,12 @@ export const SchoolMembersSettingsCard: React.FC = () => {
                       }`}
                     >
                       <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <span className="text-sm font-bold text-[#142024] truncate">
                             {member.displayName}
                           </span>
                           <span
-                            className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
+                            className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${
                               member.status === 'ACTIVE'
                                 ? 'bg-[#DCFCE7] text-[#166534]'
                                 : 'bg-[#FEE2E2] text-[#991B1B]'
@@ -754,27 +1513,33 @@ export const SchoolMembersSettingsCard: React.FC = () => {
                         <div className="text-xs text-[#526369] font-mono truncate mt-0.5">
                           {member.email}
                         </div>
+                        <div className="text-xs font-semibold text-[#0F4C5C] mt-1">
+                          {formatRolesLabel(memberRoleList, language)}
+                          {scopeDetails.length > 0 && (
+                            <span className="text-[#475569] font-normal">
+                              {' '}
+                              · {scopeDetails.join(' · ')}
+                            </span>
+                          )}
+                        </div>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <select
-                          value={member.role}
-                          disabled={lockedHead}
-                          onChange={(e) => handleChangeMemberRole(member, e.target.value as AccessRole)}
-                          className="min-h-[36px] px-2.5 rounded-lg border border-[#CBD5E1] bg-white text-xs font-semibold disabled:opacity-60"
-                        >
-                          {assignableRoles.map((r) => (
-                            <option key={r} value={r}>
-                              {isSw ? ROLE_META[r].sw : ROLE_META[r].en}
-                            </option>
-                          ))}
-                        </select>
+                        {!lockedHead && (
+                          <button
+                            type="button"
+                            onClick={() => openEditMember(member)}
+                            className="inline-flex items-center gap-1 min-h-[36px] px-3 rounded-lg border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] text-xs font-semibold text-[#0F4C5C] cursor-pointer"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                            <span>{isSw ? 'Badili Wajibu' : 'Edit Role'}</span>
+                          </button>
+                        )}
 
                         {!lockedHead && !isSelf && (
                           <button
                             type="button"
                             onClick={() => handleToggleStatus(member)}
-                            title={member.status === 'ACTIVE' ? 'Revoke' : 'Restore'}
                             className="inline-flex items-center gap-1 min-h-[36px] px-3 rounded-lg border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] text-xs font-semibold text-[#142024] cursor-pointer"
                           >
                             {member.status === 'ACTIVE' ? (
@@ -791,7 +1556,7 @@ export const SchoolMembersSettingsCard: React.FC = () => {
                           </button>
                         )}
 
-                        {isHead && !isSelf && (
+                        {!lockedHead && !isSelf && (
                           <button
                             type="button"
                             onClick={() => setDeleteTarget(member)}
@@ -811,11 +1576,65 @@ export const SchoolMembersSettingsCard: React.FC = () => {
         </div>
       )}
 
+      {/* Edit Member Roles & Scope Modal */}
+      <Modal
+        open={Boolean(editingMember)}
+        onClose={() => setEditingMember(null)}
+        title={
+          editingMember
+            ? isSw
+              ? `Badili Wajibu: ${editingMember.displayName}`
+              : `Edit Role: ${editingMember.displayName}`
+            : ''
+        }
+        size="md"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setEditingMember(null)}
+              className="min-h-[40px] px-4 rounded-lg border border-[#CBD5E1] bg-white text-sm font-medium cursor-pointer"
+            >
+              {isSw ? 'Ghairi' : 'Cancel'}
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveEditMember}
+              disabled={updatingMember}
+              className="min-h-[40px] px-5 rounded-lg bg-[#0F4C5C] hover:bg-[#0B3A46] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
+            >
+              {updatingMember ? (isSw ? 'Inahifadhi...' : 'Saving...') : isSw ? 'Hifadhi Mabadiliko' : 'Save Changes'}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          {editingMember && (
+            <div className="text-xs font-mono text-[#526369]">{editingMember.email}</div>
+          )}
+          <RoleScopePicker
+            isSw={isSw}
+            assignableRoles={assignableRoles}
+            selectedRoles={editRoles}
+            onChangeRoles={setEditRoles}
+            selectedClassId={editClassId}
+            onChangeClassId={setEditClassId}
+            selectedStream={editStream}
+            onChangeStream={setEditStream}
+            selectedSubjectCodes={editSubjectCodes}
+            onChangeSubjectCodes={setEditSubjectCodes}
+            classes={classes}
+            subjects={subjects}
+            students={students}
+          />
+        </div>
+      </Modal>
+
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         onClose={() => setDeleteTarget(null)}
         onConfirm={handleConfirmDelete}
-        title={isSw ? 'Futa Mwanachama?' : 'Remove Member?'}
+        title={isSw ? 'Futa Mwalimu?' : 'Remove Teacher?'}
         message={
           deleteTarget
             ? isSw

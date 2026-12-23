@@ -10,7 +10,7 @@ import {
 import { Modal } from '../components/Modal';
 
 export const SubjectTeachersPage: React.FC = () => {
-  const { user, teachers, t, notify } = useApp();
+  const { schoolId, teachers, t, notify } = useApp();
 
   const [search, setSearch] = useState('');
   const [formOpen, setFormOpen] = useState(false);
@@ -54,7 +54,7 @@ export const SubjectTeachersPage: React.FC = () => {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user?.uid) return;
+    if (!schoolId) return;
     if (!fullName.trim() || fullName.trim().length > FIELD_LIMITS.teacherFullName) {
       notify(t.teachers.validationName, 'error');
       return;
@@ -68,7 +68,7 @@ export const SubjectTeachersPage: React.FC = () => {
     try {
       if (editing) {
         // CRITICAL: Preserve existing role, employmentType (or edited), class assignment, and duty dates
-        await updateTeacher(user.uid, editing.id, {
+        await updateTeacher(schoolId, editing.id, {
           fullName: fullName.trim(),
           shortCode: shortCode.trim().toUpperCase(),
           subjectSummary: subjectSummary.trim() || undefined,
@@ -82,7 +82,7 @@ export const SubjectTeachersPage: React.FC = () => {
         });
         notify(t.common.updatedSuccess);
       } else {
-        await createTeacher(user.uid, {
+        await createTeacher(schoolId, {
           fullName: fullName.trim(),
           shortCode: shortCode.trim().toUpperCase(),
           subjectSummary: subjectSummary.trim() || undefined,

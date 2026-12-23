@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { ShieldCheck, Layers, Users, ClipboardList } from 'lucide-react';
+import { ShieldCheck, Layers, Users, ClipboardList, Link2 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { PWAInstallButton } from '../components/PWAControls';
 import { AppIconBadge, EXTRA_ICON_GRADIENTS, ROUTE_ICON_MAP } from '../components/AppIconBadge';
+import { captureInviteFromUrl } from '../lib/schoolMembership';
 
 const CAMPUS_HERO = '/src/assets/images/ema_campus_hero_1797864494184.jpg';
 const APP_EMBLEM = '/src/assets/images/ema_app_emblem_1797864492421.jpg';
@@ -11,14 +12,36 @@ export const SignInPage: React.FC = () => {
   const { language, setLanguage, t, signInWithGoogle } = useApp();
   const [signingIn, setSigningIn] = useState(false);
   const [error, setError] = useState('');
+  const pendingInvite = captureInviteFromUrl();
 
   const handleSignIn = async () => {
     setError('');
     setSigningIn(true);
     try {
       await signInWithGoogle();
-    } catch {
-      setError(t.signIn.authError);
+    } catch (err) {
+      const code = (err as { code?: string })?.code || '';
+      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+        setError(
+          language === 'SW'
+            ? 'Kivinjari hiki kimezuia dirisha la Google (popup). Tafadhali fungua link hii kwenye Chrome au Safari.'
+            : 'This browser blocked the Google sign-in popup. Please open this link in Chrome or Safari.'
+        );
+      } else if (code === 'auth/unauthorized-domain') {
+        setError(
+          language === 'SW'
+            ? 'Anwani hii ya tovuti bado haijaruhusiwa kwenye Firebase Authentication. Wasiliana na Mkuu wa Shule.'
+            : 'This domain is not yet authorized in Firebase Authentication. Contact your school admin.'
+        );
+      } else if (code === 'auth/popup-closed-by-user') {
+        setError(
+          language === 'SW'
+            ? 'Umefunga dirisha la kuingia. Bonyeza tena "Ingia kwa Google".'
+            : 'Sign-in window closed. Tap "Sign in with Google" again.'
+        );
+      } else {
+        setError(t.signIn.authError);
+      }
     } finally {
       setSigningIn(false);
     }
@@ -84,7 +107,25 @@ export const SignInPage: React.FC = () => {
             {t.signIn.subheading}
           </p>
 
-          <div className="mt-8 space-y-3">
+          {pendingInvite && (
+            <div className="mt-5 p-3.5 rounded-xl bg-[#F0FDFA] border border-[#5EEAD4] flex items-start gap-2.5 text-xs sm:text-sm text-[#134E4A]">
+              <Link2 className="w-4 h-4 text-[#0D9488] shrink-0 mt-0.5" />
+              <div>
+                <div className="font-bold">
+                  {language === 'SW'
+                    ? 'Umealikwa kujiunga na mfumo wa shule!'
+                    : 'You are invited to join your school workspace!'}
+                </div>
+                <div className="text-xs text-[#115E59] mt-0.5">
+                  {language === 'SW'
+                    ? 'Bonyeza "Ingia kwa Google" hapa chini ukitumia Gmail yako ili uingie moja kwa moja.'
+                    : 'Tap "Sign in with Google" below with your Gmail to join automatically.'}
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="mt-6 space-y-3">
             <button
               type="button"
               onClick={handleSignIn}

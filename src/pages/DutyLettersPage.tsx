@@ -59,7 +59,7 @@ function parseDutyLines(raw: string): string[] {
 }
 
 export const DutyLettersPage: React.FC = () => {
-  const { user, profile, language, teachers, examBudgets, dutyLetters, t, notify } = useApp();
+  const { schoolId, profile, language, teachers, examBudgets, dutyLetters, t, notify } = useApp();
   const pt = PHASE_C_TRANSLATIONS[language].dutyLetters;
 
   // Filters & selection
@@ -148,14 +148,14 @@ export const DutyLettersPage: React.FC = () => {
   }, [dutyLetters, roleFilter, search, t.roles]);
 
   const handleToggleRolePaid = async (roleCode: TeacherRole) => {
-    if (!user?.uid) return;
+    if (!schoolId) return;
     const next = new Set(paidRoleCodes);
     if (next.has(roleCode)) next.delete(roleCode);
     else next.add(roleCode);
 
     setSavingSettings(true);
     try {
-      await updatePaidRoleCodes(user.uid, Array.from(next));
+      await updatePaidRoleCodes(schoolId, Array.from(next));
       notify(pt.settingsSaved);
     } catch (error) {
       console.error(error);
@@ -166,10 +166,10 @@ export const DutyLettersPage: React.FC = () => {
   };
 
   const handleChangeSelectedBudget = async (nextBudgetId: string) => {
-    if (!user?.uid) return;
+    if (!schoolId) return;
     setSavingSettings(true);
     try {
-      await updateSelectedExamBudgetId(user.uid, nextBudgetId);
+      await updateSelectedExamBudgetId(schoolId, nextBudgetId);
       notify(pt.settingsSaved);
     } catch (error) {
       console.error(error);
@@ -216,7 +216,7 @@ export const DutyLettersPage: React.FC = () => {
 
   const handleSaveLetter = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user?.uid) return;
+    if (!schoolId) return;
     if (!teacherName.trim()) {
       notify(pt.validationTeacher, 'error');
       return;
@@ -246,10 +246,10 @@ export const DutyLettersPage: React.FC = () => {
         status,
       };
       if (editingLetter) {
-        await updateDutyLetter(user.uid, editingLetter.id, payload);
+        await updateDutyLetter(schoolId, editingLetter.id, payload);
         notify(t.common.updatedSuccess);
       } else {
-        await createDutyLetter(user.uid, payload);
+        await createDutyLetter(schoolId, payload);
         notify(t.common.createdSuccess);
       }
       setModalOpen(false);
@@ -262,10 +262,10 @@ export const DutyLettersPage: React.FC = () => {
   };
 
   const handleToggleStatus = async (letter: DutyLetter) => {
-    if (!user?.uid) return;
+    if (!schoolId) return;
     try {
       const next: DutyLetterStatus = letter.status === 'ISSUED' ? 'DRAFT' : 'ISSUED';
-      await updateDutyLetterStatus(user.uid, letter.id, next);
+      await updateDutyLetterStatus(schoolId, letter.id, next);
       notify(t.common.updatedSuccess);
     } catch (error) {
       console.error(error);
@@ -274,10 +274,10 @@ export const DutyLettersPage: React.FC = () => {
   };
 
   const handleConfirmDelete = async () => {
-    if (!user?.uid || !deleteTarget) return;
+    if (!schoolId || !deleteTarget) return;
     setDeleting(true);
     try {
-      await deleteDutyLetter(user.uid, deleteTarget.id);
+      await deleteDutyLetter(schoolId, deleteTarget.id);
       setSelectedIds((prev) => prev.filter((id) => id !== deleteTarget.id));
       setDeleteTarget(null);
       notify(t.common.deletedSuccess);
@@ -290,10 +290,10 @@ export const DutyLettersPage: React.FC = () => {
   };
 
   const handleConfirmBatchDelete = async () => {
-    if (!user?.uid || selectedIds.length === 0) return;
+    if (!schoolId || selectedIds.length === 0) return;
     setDeleting(true);
     try {
-      await batchDeleteDutyLetters(user.uid, selectedIds);
+      await batchDeleteDutyLetters(schoolId, selectedIds);
       setSelectedIds([]);
       setBatchDeleteOpen(false);
       notify(pt.batchDeletedSuccess);

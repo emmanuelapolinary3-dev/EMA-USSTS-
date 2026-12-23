@@ -11,8 +11,10 @@ import {
 import { AnnouncementDisplayCard } from '../components/AnnouncementDisplayCard';
 import { JoinSchoolCard } from '../components/SchoolMembersSettingsCard';
 import {
-  canAccessRoute,
+  canRolesAccessRoute,
+  formatRolesLabel,
   getActiveRole,
+  isAdminRoles,
   isLockedPortal,
   isPortalUnlocked,
   subscribeAccessChange,
@@ -39,7 +41,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
     dutyLetters,
     user,
     isSchoolOwner,
-    serverRole,
+    serverRoles,
+    assignedClassId,
+    assignedStream,
+    assignedSubjectCodes,
     sharedSchool,
   } = useApp();
   const [activeRole, setActiveRole] = useState<AccessRole>(() => getActiveRole());
@@ -52,10 +57,21 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
     });
   }, []);
 
-  const isAdmin = isSchoolOwner || serverRole === 'HEAD_OF_SCHOOL' || serverRole === 'ACADEMIC';
-  const effectiveRole: AccessRole = isAdmin ? activeRole : serverRole;
-  const canSeeSettings = canAccessRoute(effectiveRole, 'settings');
-  const canSeeTeachers = canAccessRoute(effectiveRole, 'teachers');
+  const isAdmin = isSchoolOwner || isAdminRoles(serverRoles);
+  const effectiveRoles: AccessRole[] = isAdmin ? [activeRole] : serverRoles;
+  const isEffectiveAdmin = isAdmin && isAdminRoles(effectiveRoles);
+  const canSeeSettings = canRolesAccessRoute(effectiveRoles, 'settings');
+  const canSeeTeachers = canRolesAccessRoute(effectiveRoles, 'teachers');
+  const isClassOnly = !isEffectiveAdmin && effectiveRoles.includes('CLASS_TEACHER');
+  const isSubjectTeacher = !isEffectiveAdmin && effectiveRoles.includes('SUBJECT_TEACHER');
+
+  const assignedClassLabel = useMemo(() => {
+    if (!assignedClassId) return '';
+    const cls = classes.find((c) => c.id === assignedClassId);
+    if (!cls) return '';
+    const streamPart = assignedStream || cls.stream || '';
+    return `${cls.name}${streamPart ? ` ${streamPart}` : ''}`;
+  }, [classes, assignedClassId, assignedStream]);
 
   const tileCounts: Partial<Record<AppRoute, number>> = {
     students: students.length,
@@ -424,34 +440,57 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
         </section>
       )}
 
-      {/* KPI Row */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        {kpis.map((kpi) => (
-          <button
-            key={kpi.label}
-            type="button"
-            onClick={() => onNavigate(kpi.route)}
-            className="icon-3d-tile bg-white/92 backdrop-blur-md border border-white/80 rounded-2xl md:rounded-3xl p-4 sm:p-5 text-left shadow-[0_8px_22px_-10px_rgba(15,23,42,0.12)] hover:border-[#007AFF]/35 hover:shadow-[0_14px_30px_-10px_rgba(15,76,92,0.2)] cursor-pointer group"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs sm:text-sm font-medium text-[#526369] truncate">
-                {kpi.label}
-              </span>
-              <AppIconBadge
-                icon={kpi.icon}
-                gradient={kpi.gradient}
-                size="kpi"
-              />
-            </div>
+      {/* Scope summary strip for assigned non-admin teachers */}
+      {!isEffectiveAdmin && (isClassOnly || isSubjectTeacher) && (
+        <section className="bg-white/95 border border-[#CBE7F0] rounded-2xl px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm text-[#0F4C5C]">
+          <span className="font-bold">
+            {formatRolesLabel(effectiveRoles, language)}
+          </span>
+          {assignedClassLabel && (
+            <span className="text-[#334155]">
+              · {language === 'SW' ? 'Darasa/Mkondo' : 'Class/Stream'}: <strong>{assignedClassLabel}</strong>
+            </span>
+          )}
+          {assignedSubjectCodes.length > 0 && (
+            <span className="text-[#334155]">
+              · {language === 'SW' ? 'Somo' : 'Subject'}:{' '}
+              <strong className="font-mono">{assignedSubjectCodes.join(', ')}</strong>
+            </span>
+          )}
+        </section>
+      )}
+
+      {/* KPI Row — Admin Roles Only (keeps Class/Subject Teacher dashboard clean & strictly scoped) */}
+      {isEffectiveAdmin && (
+        <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          {kpis.map((kpi) => (
+            <button
+              key={kpi.label}
+              type="button"
+              onClick={() => onNavigate(kpi.route)}
+              className="icon-3d-tile bg-white/92 backdrop-blur-md border border-white/80 rounded-2xl md:rounded-3xl p-4 sm:p-5 text-left shadow-[0_8px_22px_-10px_rgba(15,23,42,0.12)] hover:border-[#007AFF]/35 hover:shadow-[0_14px_30px_-10px_rgba(15,76,92,0.2)] cursor-pointer group"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs sm:text-sm font-medium text-[#526369] truncate">
+                  {kpi.label}
+                </span>
+                <AppIconBadge
+                  icon={kpi.icon}
+                  gradient={kpi.gradient}
+                  size="kpi"
+                />
+              </div>
             <div className="mt-3 text-2xl sm:text-3xl font-bold text-[#142024] tabular-nums font-mono">
               {kpi.value}
             </div>
           </button>
         ))}
-      </section>
+        </section>
+      )}
 
-      {/* Secondary Insights Split */}
-      <section className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      {/* Secondary Insights Split — Admin Roles Only */}
+      {isEffectiveAdmin && (
+        <section className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Student Gender Split */}
         <div className="bg-white/92 backdrop-blur-md border border-white/80 rounded-2xl p-5 shadow-[0_6px_20px_-10px_rgba(15,23,42,0.1)]">
           <h3 className="text-sm font-semibold text-[#142024]">{t.dashboard.genderSplitTitle}</h3>
@@ -536,10 +575,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
           )}
         </div>
       </section>
+      )}
 
-      {/* Core Quick Actions (filtered by effective role) */}
+      {/* Core Quick Actions (filtered by effective role(s)) */}
       {(() => {
-        const visible = phaseAActions.filter((item) => canAccessRoute(effectiveRole, item.route));
+        const visible = phaseAActions.filter((item) => canRolesAccessRoute(effectiveRoles, item.route));
         if (visible.length === 0) return null;
         return (
           <section>
@@ -570,9 +610,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
         );
       })()}
 
-      {/* Phase B Active Academic Modules (filtered by effective role) */}
+      {/* Phase B Active Academic Modules (filtered by effective role(s)) */}
       {(() => {
-        const visible = phaseBActions.filter((item) => canAccessRoute(effectiveRole, item.route));
+        const visible = phaseBActions.filter((item) => canRolesAccessRoute(effectiveRoles, item.route));
         if (visible.length === 0) return null;
         return (
           <section>
@@ -602,9 +642,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
         );
       })()}
 
-      {/* Phase C Active Portals, Budget & Letters (filtered by effective role + lock badge) */}
+      {/* Phase C Active Portals, Budget & Letters (filtered by effective role(s) + lock badge) */}
       {(() => {
-        const visible = phaseCActions.filter((item) => canAccessRoute(effectiveRole, item.route));
+        const visible = phaseCActions.filter((item) => canRolesAccessRoute(effectiveRoles, item.route));
         if (visible.length === 0) return null;
         return (
           <section>
