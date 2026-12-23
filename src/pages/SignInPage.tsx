@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { ShieldCheck, Layers, Users, ClipboardList, Link2 } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { ShieldCheck, Layers, Users, ClipboardList, Link2, ExternalLink, Copy, Check } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { PWAInstallButton } from '../components/PWAControls';
 import { AppIconBadge, EXTRA_ICON_GRADIENTS, ROUTE_ICON_MAP } from '../components/AppIconBadge';
@@ -8,19 +8,50 @@ import { captureInviteFromUrl } from '../lib/schoolMembership';
 const CAMPUS_HERO = '/src/assets/images/ema_campus_hero_1797864494184.jpg';
 const APP_EMBLEM = '/src/assets/images/ema_app_emblem_1797864492421.jpg';
 
+function detectInAppBrowser(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return /FBAN|FBAV|Instagram|WhatsApp|Line\/|Twitter|Snapchat|; wv\)/i.test(ua);
+}
+
 export const SignInPage: React.FC = () => {
-  const { language, setLanguage, t, signInWithGoogle } = useApp();
+  const { language, setLanguage, t, signInWithGoogle, notify } = useApp();
   const [signingIn, setSigningIn] = useState(false);
   const [error, setError] = useState('');
+  const [errorCode, setErrorCode] = useState('');
+  const [copiedUrl, setCopiedUrl] = useState(false);
   const pendingInvite = captureInviteFromUrl();
+  const isInAppBrowser = useMemo(() => detectInAppBrowser(), []);
+
+  const handleCopyCurrentUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopiedUrl(true);
+      window.setTimeout(() => setCopiedUrl(false), 2000);
+      notify(
+        language === 'SW'
+          ? 'Link imenakiliwa! Ifungue kwenye Chrome au Safari.'
+          : 'Link copied! Open it in Chrome or Safari.',
+        'success'
+      );
+    } catch {
+      notify(
+        language === 'SW' ? 'Imeshindwa kunakili link.' : 'Could not copy link.',
+        'error'
+      );
+    }
+  };
 
   const handleSignIn = async () => {
     setError('');
+    setErrorCode('');
     setSigningIn(true);
     try {
       await signInWithGoogle();
     } catch (err) {
       const code = (err as { code?: string })?.code || '';
+      const host = typeof window !== 'undefined' ? window.location.hostname : '';
+      setErrorCode(code);
       if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
         setError(
           language === 'SW'
@@ -30,14 +61,38 @@ export const SignInPage: React.FC = () => {
       } else if (code === 'auth/unauthorized-domain') {
         setError(
           language === 'SW'
-            ? 'Anwani hii ya tovuti bado haijaruhusiwa kwenye Firebase Authentication. Wasiliana na Mkuu wa Shule.'
-            : 'This domain is not yet authorized in Firebase Authentication. Contact your school admin.'
+            ? `Anwani "${host}" haijaruhusiwa kwenye Firebase Authentication. Mkuu wa Shule aiongeze kwenye Firebase Console → Authentication → Settings → Authorized domains.`
+            : `Domain "${host}" is not authorized in Firebase Authentication. Ask the school admin to add it under Firebase Console → Authentication → Settings → Authorized domains.`
         );
-      } else if (code === 'auth/popup-closed-by-user') {
+      } else if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
         setError(
           language === 'SW'
-            ? 'Umefunga dirisha la kuingia. Bonyeza tena "Ingia kwa Google".'
-            : 'Sign-in window closed. Tap "Sign in with Google" again.'
+            ? 'Dirisha la Google limefungwa kabla ya kumaliza. Bonyeza tena "Ingia kwa Google". (Kama Google inaonyesha "Access blocked / 403", mkuu wa shule abadilishe OAuth consent screen kutoka Testing kwenda In production.)'
+            : 'The Google sign-in window closed before finishing. Tap "Sign in with Google" again. (If Google shows "Access blocked / 403", publish the OAuth consent screen to Production.)'
+        );
+      } else if (code === 'auth/network-request-failed') {
+        setError(
+          language === 'SW'
+            ? 'Mtandao umekatika au uko polepole. Angalia intaneti yako kisha jaribu tena.'
+            : 'Network error during sign-in. Check your internet connection and try again.'
+        );
+      } else if (code === 'auth/web-storage-unsupported') {
+        setError(
+          language === 'SW'
+            ? 'Kivinjari kimezuia cookies/storage. Ruhusu cookies au fungua nje ya Incognito/Private mode.'
+            : 'Browser blocked cookies/storage. Enable cookies or switch out of Incognito/Private mode.'
+        );
+      } else if (code === 'auth/operation-not-allowed') {
+        setError(
+          language === 'SW'
+            ? 'Njia ya kuingia kwa Google haijawashwa kwenye Firebase Console.'
+            : 'Google Sign-In is not enabled in Firebase Console.'
+        );
+      } else if (code === 'auth/user-disabled') {
+        setError(
+          language === 'SW'
+            ? 'Akaunti hii ya Google imezimwa na msimamizi.'
+            : 'This Google account has been disabled.'
         );
       } else {
         setError(t.signIn.authError);
@@ -125,6 +180,29 @@ export const SignInPage: React.FC = () => {
             </div>
           )}
 
+          {isInAppBrowser && (
+            <div className="mt-3 p-3.5 rounded-xl bg-[#FEF3C7] border border-[#FCD34D] space-y-2 text-xs text-[#92400E]">
+              <div className="flex items-start gap-2">
+                <ExternalLink className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>
+                  {language === 'SW'
+                    ? 'Umefungua link ndani ya WhatsApp/app. Kwa kuingia kwa Google bila shida, bonyeza menyu (⋮) kisha chagua "Fungua kwenye Chrome / Safari", au nakili link hapa.'
+                    : 'Opened inside an in-app browser (WhatsApp/etc.). For reliable Google sign-in, tap the menu (⋮) and choose "Open in Chrome / Safari", or copy the link below.'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleCopyCurrentUrl}
+                className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-lg bg-white border border-[#F59E0B] text-[#92400E] font-semibold cursor-pointer"
+              >
+                {copiedUrl ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>
+                  {language === 'SW' ? 'Nakili Link' : 'Copy Link'}
+                </span>
+              </button>
+            </div>
+          )}
+
           <div className="mt-6 space-y-3">
             <button
               type="button"
@@ -148,9 +226,14 @@ export const SignInPage: React.FC = () => {
             {error && (
               <div
                 role="alert"
-                className="p-3 rounded-lg bg-[#FCDAD9] text-[#9E2A2B] text-xs font-medium"
+                className="p-3 rounded-lg bg-[#FCDAD9] text-[#9E2A2B] text-xs font-medium space-y-1 leading-relaxed"
               >
-                {error}
+                <div>{error}</div>
+                {errorCode && (
+                  <div className="font-mono text-[10px] opacity-80">
+                    {errorCode}
+                  </div>
+                )}
               </div>
             )}
           </div>
