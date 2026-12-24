@@ -20,6 +20,8 @@ import {
   Landmark,
   Layers,
   CalendarRange,
+  Trophy,
+  CalendarClock,
 } from 'lucide-react';
 import type { AppRoute } from '../types/models';
 
@@ -192,6 +194,32 @@ export const ROUTE_ICON_MAP: Record<AppRoute, RouteIconSpec> = {
     bannerGradient: 'bg-gradient-to-br from-[#0EA5E9] via-[#0284C7] to-[#0C4A6E]',
     sidebarActive: 'bg-[#E0F2FE] text-[#075985] shadow-[inset_0_0_0_1px_rgba(7,89,133,0.16)]',
     orbColor: 'bg-[#7DD3FC]/45',
+  },
+  certificates: {
+    icon: Trophy,
+    gradient:
+      'bg-gradient-to-br from-[#FEF9C3] via-[#D97706] to-[#7F1D1D] shadow-[0_10px_22px_-6px_rgba(180,83,9,0.62),0_4px_10px_-2px_rgba(127,29,29,0.38),inset_0_2px_1.5px_rgba(255,255,255,0.82),inset_0_-3.5px_0_rgba(100,20,20,0.42)]',
+    hoverRing:
+      'hover:border-[#B45309]/55 hover:shadow-[0_14px_30px_-10px_rgba(180,83,9,0.42)]',
+    activeColor: 'text-[#92400E]',
+    pageBg:
+      'bg-[radial-gradient(ellipse_at_8%_0%,rgba(251,191,36,0.28)_0%,transparent_48%),radial-gradient(ellipse_at_92%_6%,rgba(190,18,60,0.14)_0%,transparent_46%),radial-gradient(ellipse_at_50%_100%,rgba(217,119,6,0.12)_0%,transparent_55%),linear-gradient(180deg,#FDF8EC_0%,#FAF6EE_52%,#F6F1E6_100%)]',
+    bannerGradient: 'bg-gradient-to-br from-[#B45309] via-[#92400E] to-[#7F1D1D]',
+    sidebarActive: 'bg-[#FEF3C7] text-[#78350F] shadow-[inset_0_0_0_1px_rgba(146,64,14,0.2)]',
+    orbColor: 'bg-[#FDE68A]/50',
+  },
+  'exam-timetable': {
+    icon: CalendarClock,
+    gradient:
+      'bg-gradient-to-br from-[#A5F3FC] via-[#4F46E5] to-[#1E1B4B] shadow-[0_10px_22px_-6px_rgba(67,56,202,0.6),0_4px_10px_-2px_rgba(30,27,75,0.36),inset_0_2px_1.5px_rgba(255,255,255,0.8),inset_0_-3.5px_0_rgba(30,27,75,0.42)]',
+    hoverRing:
+      'hover:border-[#4F46E5]/55 hover:shadow-[0_14px_30px_-10px_rgba(67,56,202,0.4)]',
+    activeColor: 'text-[#4338CA]',
+    pageBg:
+      'bg-[radial-gradient(ellipse_at_8%_0%,rgba(99,102,241,0.22)_0%,transparent_48%),radial-gradient(ellipse_at_92%_6%,rgba(14,165,233,0.18)_0%,transparent_46%),radial-gradient(ellipse_at_50%_100%,rgba(129,140,248,0.12)_0%,transparent_55%),linear-gradient(180deg,#EEF2FF_0%,#F4F6FC_52%,#EDF1FA_100%)]',
+    bannerGradient: 'bg-gradient-to-br from-[#0EA5E9] via-[#4F46E5] to-[#1E1B4B]',
+    sidebarActive: 'bg-[#E0E7FF] text-[#3730A3] shadow-[inset_0_0_0_1px_rgba(67,56,202,0.2)]',
+    orbColor: 'bg-[#A5F3FC]/45',
   },
   'parent-sms': {
     icon: MessageSquare,

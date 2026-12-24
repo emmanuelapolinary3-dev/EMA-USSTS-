@@ -29,6 +29,8 @@ export interface Translations {
     exams: string;
     results: string;
     reportCards: string;
+    certificates: string;
+    examTimetable: string;
     parentSms: string;
     headPortal: string;
     academicPortal: string;
@@ -346,6 +348,8 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       exams: 'Mitihani',
       results: 'Matokeo',
       reportCards: 'Ripoti za Wanafunzi',
+      certificates: 'CERTIFICATE AWARDS',
+      examTimetable: 'EXAM TIMETABLE GENERATOR',
       parentSms: 'SMS za Wazazi',
       headPortal: 'Lango la Mkuu',
       academicPortal: 'Lango la Taaluma',
@@ -746,6 +750,8 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       exams: 'Exams',
       results: 'Results',
       reportCards: 'Report Cards',
+      certificates: 'CERTIFICATE AWARDS',
+      examTimetable: 'EXAM TIMETABLE GENERATOR',
       parentSms: 'Parent SMS',
       headPortal: 'Head of School',
       academicPortal: 'Academic Portal',

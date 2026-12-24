@@ -15,6 +15,8 @@ import { TimetablePage } from './pages/TimetablePage';
 import { ExamsPage } from './pages/ExamsPage';
 import { ResultsPage } from './pages/ResultsPage';
 import { ReportCardsPage } from './pages/ReportCardsPage';
+import { CertificatesPage } from './pages/CertificatesPage';
+import { ExamTimetableGeneratorPage } from './pages/ExamTimetableGeneratorPage';
 import { ParentSmsPage } from './pages/ParentSmsPage';
 import { HeadOfSchoolPortalPage } from './pages/HeadOfSchoolPortalPage';
 import { AcademicPortalPage } from './pages/AcademicPortalPage';
@@ -56,12 +58,26 @@ function readRouteFromHash(): AppRoute {
 }
 
 const AppRouter: React.FC = () => {
-  const { user, isSchoolOwner, serverRoles, authReady, dataLoading, language, notify, t } = useApp();
+  const {
+    user,
+    isSchoolOwner,
+    isUnlinkedAccount,
+    serverRoles,
+    authReady,
+    dataLoading,
+    language,
+    notify,
+    t,
+  } = useApp();
   const [route, setRoute] = useState<AppRoute>(() => readRouteFromHash());
   const [pendingBudgetId, setPendingBudgetId] = useState<string>('');
   const [activeRole, setActiveRoleState] = useState<AccessRole>(() => getActiveRole());
-  const isAdmin = isSchoolOwner || isAdminRoles(serverRoles);
-  const effectiveRoles: AccessRole[] = isAdmin ? [activeRole] : serverRoles;
+  const isAdmin = !isUnlinkedAccount && (isSchoolOwner || isAdminRoles(serverRoles));
+  const effectiveRoles: AccessRole[] = isUnlinkedAccount
+    ? []
+    : isAdmin
+      ? [activeRole]
+      : serverRoles;
   const effectiveRole: AccessRole = effectiveRoles[0] || activeRole;
   const [lockModalPortal, setLockModalPortal] = useState<LockedPortal | null>(null);
   const [pendingRouteAfterUnlock, setPendingRouteAfterUnlock] = useState<AppRoute | null>(null);
@@ -86,7 +102,7 @@ const AppRouter: React.FC = () => {
   useEffect(() => {
     const onHashChange = () => {
       const next = readRouteFromHash();
-      const rolesNow = isAdmin ? [getActiveRole()] : serverRoles;
+      const rolesNow = isUnlinkedAccount ? [] : isAdmin ? [getActiveRole()] : serverRoles;
       if (!canRolesAccessRoute(rolesNow, next)) {
         setRoute('dashboard');
         window.location.hash = '/dashboard';
@@ -102,7 +118,7 @@ const AppRouter: React.FC = () => {
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
-  }, [isAdmin, serverRoles]);
+  }, [isAdmin, isUnlinkedAccount, serverRoles]);
 
   useEffect(() => {
     if (!user) {
@@ -216,6 +232,8 @@ const AppRouter: React.FC = () => {
     exams: t.nav.exams,
     results: t.nav.results,
     'report-cards': t.nav.reportCards,
+    certificates: t.nav.certificates,
+    'exam-timetable': t.nav.examTimetable,
     'parent-sms': t.nav.parentSms,
     'head-portal': t.nav.headPortal,
     'academic-portal': t.nav.academicPortal,
@@ -263,6 +281,10 @@ const AppRouter: React.FC = () => {
         return <ResultsPage onNavigate={navigate} />;
       case 'report-cards':
         return <ReportCardsPage />;
+      case 'certificates':
+        return <CertificatesPage onNavigate={navigate} />;
+      case 'exam-timetable':
+        return <ExamTimetableGeneratorPage onNavigate={navigate} />;
       case 'parent-sms':
         return <ParentSmsPage />;
       case 'head-portal':

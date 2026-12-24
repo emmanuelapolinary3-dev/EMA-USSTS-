@@ -9,6 +9,8 @@ import {
   ArrowRightLeft,
   Users,
   AlertCircle,
+  BookOpen,
+  Check,
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import {
@@ -17,6 +19,7 @@ import {
   deleteStudent,
   batchDeleteStudents,
   batchMoveStudents,
+  batchAssignStudentSubjects,
   batchCreateStudents,
   addStreamToSaved,
   type StudentInput,
@@ -36,13 +39,15 @@ interface StudentsPageProps {
 }
 
 export const StudentsPage: React.FC<StudentsPageProps> = ({ onNavigate }) => {
-  const { schoolId, profile, classes, students, t, notify } = useApp();
+  const { schoolId, profile, classes, subjects, students, language, t, notify } = useApp();
+  const isSw = language === 'SW';
 
   // Filters
   const [search, setSearch] = useState('');
   const [classFilter, setClassFilter] = useState('');
   const [streamFilter, setStreamFilter] = useState('');
   const [genderFilter, setGenderFilter] = useState('');
+  const [subjectFilter, setSubjectFilter] = useState('');
 
   // Batch selection
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -57,12 +62,22 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ onNavigate }) => {
   const [stream, setStream] = useState('');
   const [customStream, setCustomStream] = useState('');
   const [parentPhone, setParentPhone] = useState('');
+  const [studentSubjects, setStudentSubjects] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
   // Batch move modal
   const [moveOpen, setMoveOpen] = useState(false);
   const [moveTargetClassId, setMoveTargetClassId] = useState('');
   const [moving, setMoving] = useState(false);
+
+  // Batch subject assignment modal
+  const [assignOpen, setAssignOpen] = useState(false);
+  const [assignScope, setAssignScope] = useState<'all' | 'filtered' | 'class' | 'selected'>('all');
+  const [assignClassId, setAssignClassId] = useState('');
+  const [assignStream, setAssignStream] = useState('');
+  const [assignMode, setAssignMode] = useState<'replace' | 'add' | 'remove'>('replace');
+  const [assignCodes, setAssignCodes] = useState<string[]>([]);
+  const [assigning, setAssigning] = useState(false);
 
   // Delete confirm
   const [deleteTarget, setDeleteTarget] = useState<Student | null>(null);
@@ -91,25 +106,80 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ onNavigate }) => {
     return Array.from(set).sort();
   }, [students, classes, profile?.savedStreams]);
 
+  const subjectByCode = useMemo(() => {
+    const map = new Map<string, { name: string; code: string; classId?: string }>();
+    for (const sub of subjects) {
+      map.set(sub.code.toUpperCase(), { name: sub.name, code: sub.code.toUpperCase(), classId: sub.classId });
+    }
+    return map;
+  }, [subjects]);
+
+  const uniqueSubjects = useMemo(() => {
+    const seen = new Set<string>();
+    const list: Array<{ code: string; name: string; classId?: string; className?: string }> = [];
+    for (const sub of subjects) {
+      const code = sub.code.toUpperCase();
+      if (seen.has(code)) continue;
+      seen.add(code);
+      list.push({ code, name: sub.name, classId: sub.classId, className: sub.className });
+    }
+    return list.sort((a, b) => a.code.localeCompare(b.code));
+  }, [subjects]);
+
   const filteredStudents = useMemo(() => {
     const q = search.trim().toLowerCase();
     return students.filter((st) => {
       if (classFilter && st.classId !== classFilter) return false;
       if (streamFilter && (st.stream || '') !== streamFilter) return false;
       if (genderFilter && st.gender !== genderFilter) return false;
+      if (subjectFilter === '__NONE__') {
+        if ((st.subjectCodes || []).length > 0) return false;
+      } else if (subjectFilter) {
+        if (!(st.subjectCodes || []).includes(subjectFilter)) return false;
+      }
       if (q) {
-        const hay = `${st.fullName} ${st.admissionNo} ${st.className} ${st.stream || ''} ${st.parentPhone || ''}`.toLowerCase();
+        const subText = (st.subjectCodes || []).join(' ');
+        const hay = `${st.fullName} ${st.admissionNo} ${st.className} ${st.stream || ''} ${st.parentPhone || ''} ${subText}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [students, search, classFilter, streamFilter, genderFilter]);
+  }, [students, search, classFilter, streamFilter, genderFilter, subjectFilter]);
 
   const counts = useMemo(() => {
     const boys = filteredStudents.filter((s) => s.gender === 'M').length;
     const girls = filteredStudents.filter((s) => s.gender === 'F').length;
     return { total: filteredStudents.length, boys, girls };
   }, [filteredStudents]);
+
+  const hasActiveFilter = Boolean(search.trim() || classFilter || streamFilter || genderFilter || subjectFilter);
+
+  const assignTargets = useMemo(() => {
+    if (assignScope === 'selected') {
+      const selectedSet = new Set(selectedIds);
+      return students.filter((s) => selectedSet.has(s.id));
+    }
+    if (assignScope === 'filtered') {
+      return filteredStudents;
+    }
+    if (assignScope === 'class') {
+      return students.filter((s) => {
+        if (assignClassId && s.classId !== assignClassId) return false;
+        if (assignStream && (s.stream || '') !== assignStream) return false;
+        return true;
+      });
+    }
+    return students;
+  }, [assignScope, assignClassId, assignStream, selectedIds, filteredStudents, students]);
+
+  const openAssignModal = (scope: 'all' | 'filtered' | 'class' | 'selected') => {
+    setAssignScope(scope);
+    setAssignClassId(classFilter || classes[0]?.id || '');
+    setAssignStream(streamFilter || '');
+    setAssignMode('replace');
+    setAssignCodes([]);
+    setAssignOpen(true);
+  };
 
   const openAddModal = () => {
     setEditingStudent(null);
@@ -121,6 +191,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ onNavigate }) => {
     setStream(defaultClass?.stream || '');
     setCustomStream('');
     setParentPhone('');
+    setStudentSubjects([]);
     setFormOpen(true);
   };
 
@@ -133,6 +204,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ onNavigate }) => {
     setStream(st.stream || '');
     setCustomStream('');
     setParentPhone(st.parentPhone || '');
+    setStudentSubjects(st.subjectCodes ? [...st.subjectCodes] : []);
     setFormOpen(true);
   };
 
@@ -176,6 +248,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ onNavigate }) => {
         className: chosenClass.name,
         stream: finalStream || undefined,
         parentPhone: parentPhone.trim() || undefined,
+        subjectCodes: studentSubjects,
       };
 
       if (editingStudent) {
@@ -273,13 +346,218 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ onNavigate }) => {
     }
   };
 
+  const handleConfirmBatchAssign = async () => {
+    if (!schoolId || assignTargets.length === 0) return;
+    if (assignMode !== 'replace' && assignCodes.length === 0) {
+      notify(
+        isSw ? 'Chagua angalau somo moja.' : 'Select at least one subject.',
+        'error'
+      );
+      return;
+    }
+    setAssigning(true);
+    try {
+      const updates: Array<{ id: string; subjectCodes: string[] }> = [];
+      for (const st of assignTargets) {
+        const current = st.subjectCodes || [];
+        let next: string[];
+        if (assignMode === 'replace') {
+          next = assignCodes;
+        } else if (assignMode === 'add') {
+          next = Array.from(new Set([...current, ...assignCodes])).slice(
+            0,
+            FIELD_LIMITS.studentSubjectCodesMax
+          );
+        } else {
+          const removeSet = new Set(assignCodes);
+          next = current.filter((c) => !removeSet.has(c));
+        }
+        const sameLength = current.length === next.length;
+        const unchanged = sameLength && next.every((c, idx) => current[idx] === c);
+        if (!unchanged) {
+          updates.push({ id: st.id, subjectCodes: next });
+        }
+      }
+      if (updates.length === 0) {
+        setAssignOpen(false);
+        notify(
+          isSw
+            ? 'Wanafunzi hao tayari wana masomo hayo.'
+            : 'Those students already have the selected subjects.',
+          'info'
+        );
+        return;
+      }
+      await batchAssignStudentSubjects(schoolId, updates);
+      setAssignOpen(false);
+      if (assignScope === 'selected') {
+        setSelectedIds([]);
+      }
+      notify(
+        isSw
+          ? `Masomo yamesasishwa kwa wanafunzi ${updates.length}.`
+          : `Subjects updated for ${updates.length} student(s).`,
+        'success'
+      );
+    } catch (error) {
+      console.error(error);
+      notify(t.common.errorGeneric, 'error');
+    } finally {
+      setAssigning(false);
+    }
+  };
+
+  const toggleCodeInList = (
+    list: string[],
+    code: string,
+    setter: React.Dispatch<React.SetStateAction<string[]>>
+  ) => {
+    if (list.includes(code)) {
+      setter(list.filter((c) => c !== code));
+      return;
+    }
+    if (list.length >= FIELD_LIMITS.studentSubjectCodesMax) {
+      notify(
+        isSw
+          ? `Kiwango cha juu ni masomo ${FIELD_LIMITS.studentSubjectCodesMax} kwa mwanafunzi.`
+          : `Maximum ${FIELD_LIMITS.studentSubjectCodesMax} subjects per student.`,
+        'info'
+      );
+      return;
+    }
+    setter([...list, code]);
+  };
+
+  const renderSubjectPicker = (
+    selected: string[],
+    setter: React.Dispatch<React.SetStateAction<string[]>>,
+    targetClassId?: string
+  ) => {
+    if (uniqueSubjects.length === 0) {
+      return (
+        <div className="rounded-xl border border-dashed border-[#C7D4D8] bg-[#F8FAFC] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#526369]">
+          <span>
+            {isSw
+              ? 'Bado hakuna masomo yaliyosajiliwa. Sajili masomo kwanza ili kuwagawia wanafunzi.'
+              : 'No subjects registered yet. Add subjects first to assign them to students.'}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setFormOpen(false);
+              setAssignOpen(false);
+              onNavigate('subjects');
+            }}
+            className="min-h-[32px] px-3 rounded-lg bg-[#0F4C5C] text-white font-semibold shrink-0 cursor-pointer"
+          >
+            {t.nav.subjects}
+          </button>
+        </div>
+      );
+    }
+
+    const classMatchedCodes = targetClassId
+      ? subjects
+          .filter((s) => s.classId === targetClassId)
+          .map((s) => s.code.toUpperCase())
+      : [];
+    const sorted = [...uniqueSubjects].sort((a, b) => {
+      const aMatch = targetClassId && a.classId === targetClassId ? 0 : 1;
+      const bMatch = targetClassId && b.classId === targetClassId ? 0 : 1;
+      if (aMatch !== bMatch) return aMatch - bMatch;
+      return a.code.localeCompare(b.code);
+    });
+
+    return (
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs text-[#526369] tabular-nums">
+            {isSw ? 'Yaliyochaguliwa:' : 'Selected:'}{' '}
+            <strong className="text-[#0F4C5C] font-mono">
+              {selected.length}/{FIELD_LIMITS.studentSubjectCodesMax}
+            </strong>
+          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {classMatchedCodes.length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  setter(
+                    Array.from(new Set(classMatchedCodes)).slice(
+                      0,
+                      FIELD_LIMITS.studentSubjectCodesMax
+                    )
+                  )
+                }
+                className="min-h-[28px] px-2.5 rounded-md border border-[#0EA5E9]/40 bg-[#F0F9FF] text-[#0369A1] text-[11px] font-semibold cursor-pointer hover:bg-[#E0F2FE]"
+              >
+                {isSw ? 'Masomo ya Darasa' : 'Class Subjects'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() =>
+                setter(
+                  uniqueSubjects
+                    .map((s) => s.code)
+                    .slice(0, FIELD_LIMITS.studentSubjectCodesMax)
+                )
+              }
+              className="min-h-[28px] px-2.5 rounded-md border border-[#C7D4D8] bg-white text-[#0F4C5C] text-[11px] font-semibold cursor-pointer hover:bg-[#E7EFF1]"
+            >
+              {isSw ? 'Chagua Yote' : 'Select All'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setter([])}
+              className="min-h-[28px] px-2.5 rounded-md border border-[#C7D4D8] bg-white text-[#9E2A2B] text-[11px] font-semibold cursor-pointer hover:bg-[#FEF2F2]"
+            >
+              {isSw ? 'Futa' : 'Clear'}
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto p-2 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC]">
+          {sorted.map((sub) => {
+            const active = selected.includes(sub.code);
+            return (
+              <button
+                key={sub.code}
+                type="button"
+                onClick={() => toggleCodeInList(selected, sub.code, setter)}
+                className={`flex items-center gap-2 min-h-[36px] px-2.5 py-1.5 rounded-lg border text-left text-xs transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-[#0F4C5C] border-[#0F4C5C] text-white'
+                    : 'bg-white border-[#CBD5E1] text-[#142024] hover:border-[#0F4C5C]/50'
+                }`}
+              >
+                <span
+                  className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border ${
+                    active ? 'bg-white text-[#0F4C5C] border-white' : 'border-[#94A3B8] bg-white'
+                  }`}
+                >
+                  {active && <Check className="w-3 h-3" strokeWidth={3} />}
+                </span>
+                <span className="font-mono font-bold shrink-0">{sub.code}</span>
+                <span className={`truncate ${active ? 'text-white/90' : 'text-[#526369]'}`}>
+                  {sub.name}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
   const handleDownloadTemplate = () => {
     const sampleClass = classes[0]?.name || 'FORM ONE';
     const sampleStream = classes[0]?.stream || 'A';
+    const sampleSubs = uniqueSubjects.slice(0, 3).map((s) => s.code).join(';') || 'MATH;ENG;KISW';
     const lines = [
-      formatCsvRow(['admissionNo', 'fullName', 'gender', 'className', 'stream', 'parentPhone']),
-      formatCsvRow(['S001', 'Amina Juma Hassan', 'F', sampleClass, sampleStream, '0712345678']),
-      formatCsvRow(['S002', 'Baraka Paulo Mushi', 'M', sampleClass, sampleStream, '0754987654']),
+      formatCsvRow(['admissionNo', 'fullName', 'gender', 'className', 'stream', 'parentPhone', 'subjects']),
+      formatCsvRow(['S001', 'Amina Juma Hassan', 'F', sampleClass, sampleStream, '0712345678', sampleSubs]),
+      formatCsvRow(['S002', 'Baraka Paulo Mushi', 'M', sampleClass, sampleStream, '0754987654', sampleSubs]),
     ];
     const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -312,6 +590,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ onNavigate }) => {
       cls: headers.findIndex((h) => ['classname', 'class', 'darasa'].includes(h)),
       stream: headers.findIndex((h) => ['stream', 'mkondo'].includes(h)),
       phone: headers.findIndex((h) => ['parentphone', 'phone', 'simu'].includes(h)),
+      subjects: headers.findIndex((h) => ['subjects', 'subjectcodes', 'masomo'].includes(h)),
     };
 
     const fallbackClass = classes.find((c) => c.id === csvFallbackClassId) || classes[0];
@@ -325,6 +604,14 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ onNavigate }) => {
       const rawClassName = (idx.cls >= 0 ? row[idx.cls] || '' : row[3] || '').toUpperCase();
       const rawStream = (idx.stream >= 0 ? row[idx.stream] || '' : row[4] || '').toUpperCase();
       const rawPhone = idx.phone >= 0 ? row[idx.phone] || '' : row[5] || '';
+      const rawSubjects = idx.subjects >= 0 ? row[idx.subjects] || '' : row[6] || '';
+      const parsedSubjects = rawSubjects
+        ? rawSubjects
+            .split(/[;|,/]+/)
+            .map((c) => c.trim().toUpperCase())
+            .filter(Boolean)
+            .slice(0, FIELD_LIMITS.studentSubjectCodesMax)
+        : undefined;
 
       if (!adm || !nm) {
         skipped++;
@@ -354,6 +641,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ onNavigate }) => {
         className: matchedClass.name,
         stream: (rawStream || matchedClass.stream || '').slice(0, FIELD_LIMITS.stream) || undefined,
         parentPhone: rawPhone.slice(0, FIELD_LIMITS.phone) || undefined,
+        subjectCodes: parsedSubjects && parsedSubjects.length > 0 ? parsedSubjects : undefined,
       });
     }
 
@@ -407,6 +695,16 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ onNavigate }) => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {students.length > 0 && (
+            <button
+              type="button"
+              onClick={() => openAssignModal('all')}
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-lg border border-[#0284C7]/40 bg-[#F0F9FF] text-[#0369A1] text-xs sm:text-sm font-semibold hover:bg-[#E0F2FE] cursor-pointer"
+            >
+              <BookOpen className="w-4 h-4" />
+              <span>{isSw ? 'Weka Masomo kwa Wote' : 'Assign Subjects to All'}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -451,7 +749,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ onNavigate }) => {
       )}
 
       {/* Search & Filters */}
-      <div className="bg-white border border-[#C7D4D8] rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="bg-white border border-[#C7D4D8] rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         <div className="relative">
           <Search className="w-4 h-4 text-[#526369] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
@@ -498,6 +796,20 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ onNavigate }) => {
           <option value="M">{t.genders.M}</option>
           <option value="F">{t.genders.F}</option>
         </select>
+
+        <select
+          value={subjectFilter}
+          onChange={(e) => setSubjectFilter(e.target.value)}
+          className="min-h-[40px] px-3 rounded-lg border border-[#C7D4D8] bg-white text-sm"
+        >
+          <option value="">{isSw ? 'Masomo Yote' : 'All Subjects'}</option>
+          <option value="__NONE__">{isSw ? 'Bila Masomo' : 'No Subjects'}</option>
+          {uniqueSubjects.map((sub) => (
+            <option key={sub.code} value={sub.code}>
+              {sub.code} — {sub.name}
+            </option>
+          ))}
+        </select>
       </div>
 
       {/* Batch Action Bar */}
@@ -507,6 +819,14 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ onNavigate }) => {
             {t.common.selectedCount}: {selectedIds.length}
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => openAssignModal('selected')}
+              className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 rounded-lg bg-[#0284C7] text-white text-xs font-semibold hover:bg-[#0369A1] cursor-pointer"
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>{isSw ? 'Weka Masomo' : 'Assign Subjects'}</span>
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -572,6 +892,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ onNavigate }) => {
                   <th className="py-3 px-3 whitespace-nowrap">{t.students.fullName}</th>
                   <th className="py-3 px-3 whitespace-nowrap">{t.students.gender}</th>
                   <th className="py-3 px-3 whitespace-nowrap">{t.students.classLabel}</th>
+                  <th className="py-3 px-3 whitespace-nowrap">{isSw ? 'Masomo' : 'Subjects'}</th>
                   <th className="py-3 px-3 whitespace-nowrap">{t.students.parentPhone}</th>
                   <th className="py-3 pl-3 pr-4 text-right whitespace-nowrap">{t.common.actions}</th>
                 </tr>
@@ -579,6 +900,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ onNavigate }) => {
               <tbody className="divide-y divide-[#E7EFF1] text-sm">
                 {filteredStudents.map((st) => {
                   const checked = selectedIds.includes(st.id);
+                  const stSubjects = st.subjectCodes || [];
                   return (
                     <tr
                       key={st.id}
@@ -618,6 +940,44 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ onNavigate }) => {
                           </span>
                         ) : null}
                       </td>
+                      <td className="py-2.5 px-3">
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(st)}
+                          title={
+                            stSubjects.length > 0
+                              ? stSubjects
+                                  .map((code) => subjectByCode.get(code)?.name || code)
+                                  .join(', ')
+                              : isSw
+                                ? 'Bonyeza kuweka masomo'
+                                : 'Click to assign subjects'
+                          }
+                          className="inline-flex flex-wrap items-center gap-1 text-left cursor-pointer"
+                        >
+                          {stSubjects.length === 0 ? (
+                            <span className="text-xs text-[#94A3B8] hover:text-[#0F4C5C] underline decoration-dotted">
+                              {isSw ? '+ Weka' : '+ Assign'}
+                            </span>
+                          ) : (
+                            <>
+                              {stSubjects.slice(0, 3).map((code) => (
+                                <span
+                                  key={code}
+                                  className="px-1.5 py-0.5 rounded bg-[#E0F2FE] text-[#0369A1] font-mono text-[10px] font-bold"
+                                >
+                                  {code}
+                                </span>
+                              ))}
+                              {stSubjects.length > 3 && (
+                                <span className="px-1.5 py-0.5 rounded bg-[#E7EFF1] text-[#334155] font-mono text-[10px] font-semibold">
+                                  +{stSubjects.length - 3}
+                                </span>
+                              )}
+                            </>
+                          )}
+                        </button>
+                      </td>
                       <td className="py-2.5 px-3 font-mono text-xs text-[#526369] tabular-nums whitespace-nowrap">
                         {st.parentPhone || '—'}
                       </td>
@@ -655,7 +1015,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ onNavigate }) => {
         open={formOpen}
         onClose={() => setFormOpen(false)}
         title={editingStudent ? t.students.editStudent : t.students.addStudent}
-        size="md"
+        size="lg"
         footer={
           <>
             <button
@@ -798,7 +1158,191 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ onNavigate }) => {
               />
             </div>
           </div>
+
+          {/* Student Subject Assignment */}
+          <div className="pt-3 border-t border-[#E7EFF1] space-y-2">
+            <label className="flex items-center gap-1.5 text-xs font-bold text-[#0F4C5C] uppercase tracking-wide">
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>
+                {isSw ? 'Usajili wa Masomo ya Mwanafunzi' : 'Student Subject Assignment'}
+              </span>
+            </label>
+            {renderSubjectPicker(studentSubjects, setStudentSubjects, classId)}
+          </div>
         </form>
+      </Modal>
+
+      {/* Batch Subject Assignment Modal */}
+      <Modal
+        open={assignOpen}
+        onClose={() => setAssignOpen(false)}
+        title={isSw ? 'Weka Masomo kwa Wanafunzi' : 'Assign Subjects to Students'}
+        subtitle={
+          isSw
+            ? `Wanafunzi watakaopokea mabadiliko: ${assignTargets.length}`
+            : `Students to update: ${assignTargets.length}`
+        }
+        size="lg"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setAssignOpen(false)}
+              className="min-h-[40px] px-4 rounded-lg border border-[#C7D4D8] bg-white text-sm font-medium cursor-pointer"
+            >
+              {t.common.cancel}
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmBatchAssign}
+              disabled={assigning || uniqueSubjects.length === 0 || assignTargets.length === 0}
+              className="min-h-[40px] px-5 rounded-lg bg-[#0F4C5C] text-white text-sm font-semibold hover:bg-[#0B3A46] cursor-pointer disabled:opacity-60"
+            >
+              {assigning
+                ? t.common.saving
+                : isSw
+                  ? `Hifadhi Masomo (${assignTargets.length})`
+                  : `Save Subjects (${assignTargets.length})`}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {/* Target Scope */}
+          <div className="space-y-2">
+            <label className="block text-xs font-semibold text-[#526369]">
+              {isSw ? 'Weka kwa kina nani?' : 'Apply to which students?'}
+            </label>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <button
+                type="button"
+                onClick={() => setAssignScope('all')}
+                className={`min-h-[38px] px-2.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                  assignScope === 'all'
+                    ? 'bg-[#0284C7] border-[#0284C7] text-white'
+                    : 'bg-white border-[#C7D4D8] text-[#142024] hover:bg-[#F5F8F9]'
+                }`}
+              >
+                {isSw ? `Wote (${students.length})` : `All (${students.length})`}
+              </button>
+              <button
+                type="button"
+                onClick={() => setAssignScope('class')}
+                className={`min-h-[38px] px-2.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                  assignScope === 'class'
+                    ? 'bg-[#0284C7] border-[#0284C7] text-white'
+                    : 'bg-white border-[#C7D4D8] text-[#142024] hover:bg-[#F5F8F9]'
+                }`}
+              >
+                {isSw ? 'Darasa Maalum' : 'Specific Class'}
+              </button>
+              {hasActiveFilter && (
+                <button
+                  type="button"
+                  onClick={() => setAssignScope('filtered')}
+                  className={`min-h-[38px] px-2.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                    assignScope === 'filtered'
+                      ? 'bg-[#0284C7] border-[#0284C7] text-white'
+                      : 'bg-white border-[#C7D4D8] text-[#142024] hover:bg-[#F5F8F9]'
+                  }`}
+                >
+                  {isSw
+                    ? `Wanaoonekana (${filteredStudents.length})`
+                    : `Filtered (${filteredStudents.length})`}
+                </button>
+              )}
+              {selectedIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setAssignScope('selected')}
+                  className={`min-h-[38px] px-2.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                    assignScope === 'selected'
+                      ? 'bg-[#0284C7] border-[#0284C7] text-white'
+                      : 'bg-white border-[#C7D4D8] text-[#142024] hover:bg-[#F5F8F9]'
+                  }`}
+                >
+                  {isSw
+                    ? `Waliochaguliwa (${selectedIds.length})`
+                    : `Selected (${selectedIds.length})`}
+                </button>
+              )}
+            </div>
+
+            {assignScope === 'class' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                <select
+                  value={assignClassId}
+                  onChange={(e) => setAssignClassId(e.target.value)}
+                  className="min-h-[38px] px-3 rounded-lg border border-[#C7D4D8] bg-white text-xs sm:text-sm"
+                >
+                  <option value="">{isSw ? 'Madarasa Yote' : 'All Classes'}</option>
+                  {classes.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {classLabelOf(c)}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={assignStream}
+                  onChange={(e) => setAssignStream(e.target.value)}
+                  className="min-h-[38px] px-3 rounded-lg border border-[#C7D4D8] bg-white text-xs sm:text-sm font-mono"
+                >
+                  <option value="">{isSw ? 'Mikondo Yote' : 'All Streams'}</option>
+                  {distinctStreams.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+
+          {/* Mode */}
+          <div className="space-y-2">
+            <label className="block text-xs font-semibold text-[#526369]">
+              {isSw ? 'Aina ya mabadiliko' : 'Update mode'}
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  { id: 'replace', sw: 'Badilisha Yote', en: 'Replace All' },
+                  { id: 'add', sw: 'Ongeza', en: 'Add' },
+                  { id: 'remove', sw: 'Ondoa', en: 'Remove' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setAssignMode(opt.id)}
+                  className={`min-h-[38px] px-3 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                    assignMode === opt.id
+                      ? opt.id === 'remove'
+                        ? 'bg-[#9E2A2B] border-[#9E2A2B] text-white'
+                        : 'bg-[#0F4C5C] border-[#0F4C5C] text-white'
+                      : 'bg-white border-[#C7D4D8] text-[#142024] hover:bg-[#F5F8F9]'
+                  }`}
+                >
+                  {isSw ? opt.sw : opt.en}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {assignMode === 'replace' && assignCodes.length === 0 && assignTargets.length > 0 && (
+            <div className="rounded-lg bg-[#FEF3C7] border border-[#F59E0B]/40 px-3 py-2 text-xs text-[#92400E]">
+              {isSw
+                ? `Hujachagua somo lolote. Ukibonyeza Hifadhi kwenye "Badilisha Yote", masomo yatafutwa kwa wanafunzi ${assignTargets.length}.`
+                : `No subjects selected. Saving in "Replace All" mode will clear subjects for ${assignTargets.length} student(s).`}
+            </div>
+          )}
+
+          {renderSubjectPicker(
+            assignCodes,
+            setAssignCodes,
+            assignScope === 'class' ? assignClassId || undefined : classFilter || undefined
+          )}
+        </div>
       </Modal>
 
       {/* Batch Move Modal */}

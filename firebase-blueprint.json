@@ -88,6 +88,11 @@
         "className": { "type": "string", "maxLength": 40 },
         "stream": { "type": "string", "maxLength": 20 },
         "parentPhone": { "type": "string", "maxLength": 30 },
+        "subjectCodes": {
+          "type": "array",
+          "items": { "type": "string", "maxLength": 12 },
+          "maxItems": 25
+        },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },

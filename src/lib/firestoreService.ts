@@ -12,7 +12,7 @@ import {
   arrayUnion,
   type DocumentData,
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from './firebase';
+import { db, handleFirestoreError, isOfflineError, OperationType } from './firebase';
 import {
   FIELD_LIMITS,
   type SchoolLevel,
@@ -89,6 +89,10 @@ export async function ensureSchoolProfile(
       });
     }
   } catch (error) {
+    if (isOfflineError(error)) {
+      console.warn('ensureSchoolProfile skipped while offline:', path);
+      return;
+    }
     handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
@@ -511,6 +515,25 @@ export interface StudentInput {
   className: string;
   stream?: string;
   parentPhone?: string;
+  subjectCodes?: string[];
+}
+
+function cleanSubjectCodes(codes?: string[]): string[] {
+  if (!Array.isArray(codes)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of codes) {
+    const clean = String(raw || '')
+      .trim()
+      .toUpperCase()
+      .slice(0, FIELD_LIMITS.subjectCode);
+    if (clean && !seen.has(clean)) {
+      seen.add(clean);
+      out.push(clean);
+      if (out.length >= FIELD_LIMITS.studentSubjectCodesMax) break;
+    }
+  }
+  return out;
 }
 
 async function assertClassExists(userId: string, classId: string): Promise<void> {
@@ -539,6 +562,10 @@ export async function createStudent(userId: string, input: StudentInput): Promis
     if (input.parentPhone?.trim()) {
       payload.parentPhone = clamp(input.parentPhone, FIELD_LIMITS.phone);
     }
+    const cleanedSubjects = cleanSubjectCodes(input.subjectCodes);
+    if (cleanedSubjects.length > 0) {
+      payload.subjectCodes = cleanedSubjects;
+    }
     const docRef = await addDoc(collection(db, 'users', userId, 'students'), payload);
     return docRef.id;
   } catch (error) {
@@ -566,6 +593,10 @@ export async function updateStudent(
         : deleteField(),
       updatedAt: serverTimestamp(),
     };
+    if (input.subjectCodes !== undefined) {
+      const cleanedSubjects = cleanSubjectCodes(input.subjectCodes);
+      payload.subjectCodes = cleanedSubjects.length > 0 ? cleanedSubjects : deleteField();
+    }
     await updateDoc(doc(db, 'users', userId, 'students', studentId), payload);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
@@ -599,6 +630,29 @@ export async function batchMoveStudents(
           classId: targetClassId,
           className: clamp(targetClassName, FIELD_LIMITS.className),
           stream: targetStream?.trim() ? clamp(targetStream, FIELD_LIMITS.stream) : deleteField(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      await batch.commit();
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function batchAssignStudentSubjects(
+  userId: string,
+  updates: Array<{ id: string; subjectCodes: string[] }>
+): Promise<void> {
+  const path = `users/${userId}/students`;
+  try {
+    const CHUNK = 400;
+    for (let i = 0; i < updates.length; i += CHUNK) {
+      const batch = writeBatch(db);
+      for (const item of updates.slice(i, i + CHUNK)) {
+        const cleaned = cleanSubjectCodes(item.subjectCodes);
+        batch.update(doc(db, 'users', userId, 'students', item.id), {
+          subjectCodes: cleaned.length > 0 ? cleaned : deleteField(),
           updatedAt: serverTimestamp(),
         });
       }
@@ -655,6 +709,10 @@ export async function batchCreateStudents(
         if (input.stream?.trim()) payload.stream = clamp(input.stream, FIELD_LIMITS.stream);
         if (input.parentPhone?.trim()) {
           payload.parentPhone = clamp(input.parentPhone, FIELD_LIMITS.phone);
+        }
+        const cleanedSubjects = cleanSubjectCodes(input.subjectCodes);
+        if (cleanedSubjects.length > 0) {
+          payload.subjectCodes = cleanedSubjects;
         }
         batch.set(ref, payload);
       }

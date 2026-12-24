@@ -6,8 +6,9 @@ export interface GradeInfo {
 }
 
 export interface ComputedResult {
-  totalMarks: number;
-  average: number;
+  totalMarks: number; // integer rounded for Firestore rule compatibility
+  exactTotal: number; // preserves decimals (e.g. 542.5)
+  average: number; // 2 decimal places (e.g. 33.51)
   grade: string;
   points: number;
   division: string;
@@ -15,7 +16,17 @@ export interface ComputedResult {
 }
 
 /**
+ * Format a numeric mark cleanly without trailing ".0" while keeping decimals like 83.5.
+ */
+export function formatScore(value: number): string {
+  if (typeof value !== 'number' || Number.isNaN(value)) return '';
+  const rounded = Math.round(value * 100) / 100;
+  return Number.isInteger(rounded) ? String(rounded) : String(rounded);
+}
+
+/**
  * Compute single-subject grade & point per exact NECTA rules.
+ * Accepts decimals (e.g. 83.5, 74.5); NECTA cutoff rounds half-up for grading.
  */
 export function gradeForScore(score: number, level: SchoolLevel): GradeInfo {
   const s = Math.max(0, Math.min(100, Math.round(score)));
@@ -108,11 +119,12 @@ export function computeStudentResult(
 ): ComputedResult {
   const values = Object.values(scores)
     .filter((v) => typeof v === 'number' && !Number.isNaN(v))
-    .map((v) => Math.max(0, Math.min(100, Math.round(v))));
+    .map((v) => Math.max(0, Math.min(100, Math.round(v * 100) / 100)));
 
   if (values.length === 0) {
     return {
       totalMarks: 0,
+      exactTotal: 0,
       average: 0,
       grade: level === 'PRIMARY' ? 'E' : 'F',
       points: level === 'A_LEVEL' ? 21 : level === 'O_LEVEL' ? 35 : 5,
@@ -121,8 +133,9 @@ export function computeStudentResult(
     };
   }
 
-  const totalMarks = values.reduce((sum, n) => sum + n, 0);
-  const average = Math.round((totalMarks / values.length) * 10) / 10;
+  const exactTotal = Math.round(values.reduce((sum, n) => sum + n, 0) * 100) / 100;
+  const totalMarks = Math.round(exactTotal);
+  const average = Math.round((exactTotal / values.length) * 100) / 100;
   const overall = gradeForScore(average, level);
 
   let points = overall.point;
@@ -148,6 +161,7 @@ export function computeStudentResult(
 
   return {
     totalMarks,
+    exactTotal,
     average,
     grade: overall.grade,
     points,

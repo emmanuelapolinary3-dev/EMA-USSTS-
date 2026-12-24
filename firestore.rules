@@ -274,7 +274,8 @@ service cloud.firestore {
         && isValidId(data.classId)
         && data.className is string && data.className.size() >= 1 && data.className.size() <= 40
         && optString(data, 'stream', 20)
-        && optString(data, 'parentPhone', 30);
+        && optString(data, 'parentPhone', 30)
+        && optList(data, 'subjectCodes', 25);
     }
 
     function isValidAttendance(data, schoolId) {
@@ -644,7 +645,7 @@ service cloud.firestore {
           && incoming().keys().hasAll(['userId', 'admissionNo', 'fullName', 'gender', 'classId', 'className', 'createdAt', 'updatedAt'])
           && incoming().keys().hasOnly([
             'userId', 'admissionNo', 'fullName', 'gender', 'classId', 'className',
-            'stream', 'parentPhone', 'createdAt', 'updatedAt'
+            'stream', 'parentPhone', 'subjectCodes', 'createdAt', 'updatedAt'
           ])
           && isValidStudent(incoming(), schoolId)
           && incoming().createdAt == request.time
@@ -659,7 +660,7 @@ service cloud.firestore {
           && isSchoolAdmin(schoolId)
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'admissionNo', 'fullName', 'gender', 'classId', 'className',
-            'stream', 'parentPhone', 'updatedAt'
+            'stream', 'parentPhone', 'subjectCodes', 'updatedAt'
           ]);
 
         allow delete: if isValidId(schoolId) && isValidId(studentId) && isSchoolAdmin(schoolId);

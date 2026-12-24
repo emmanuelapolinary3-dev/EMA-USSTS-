@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Layers, Settings, ArrowRight, CalendarRange, Tv, Lock } from 'lucide-react';
+import { Layers, Settings, ArrowRight, CalendarRange, Tv, Lock, AlertTriangle, RefreshCw } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { NATIONAL_EMBLEM_URL, resolveSchoolLogoSrc } from '../lib/imageUtils';
 import {
@@ -46,9 +46,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
     assignedStream,
     assignedSubjectCodes,
     sharedSchool,
+    isUnlinkedAccount,
+    claimNewSchoolOwner,
+    syncError,
+    refreshMembership,
   } = useApp();
   const [activeRole, setActiveRole] = useState<AccessRole>(() => getActiveRole());
   const [, setLockTick] = useState(0);
+  const [retryingSync, setRetryingSync] = useState(false);
 
   useEffect(() => {
     return subscribeAccessChange(() => {
@@ -162,6 +167,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
   const logoSrc = resolveSchoolLogoSrc(profile?.schoolLogoBase64);
   const displaySchoolName = profile?.schoolName || t.dashboard.defaultSchoolName;
   const needsSetup = !profile || classes.length === 0 || profile.schoolName === 'EMA School';
+  const isOfflineErrorMsg = Boolean(syncError && syncError.toLowerCase().includes('offline'));
+
+  const handleRetrySync = () => {
+    setRetryingSync(true);
+    void refreshMembership();
+    window.setTimeout(() => setRetryingSync(false), 1200);
+  };
 
   const kpis: Array<{
     label: string;
@@ -214,6 +226,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
     { route: 'exams', title: t.nav.exams },
     { route: 'results', title: t.nav.results },
     { route: 'report-cards', title: t.nav.reportCards },
+    { route: 'certificates', title: t.nav.certificates },
+    { route: 'exam-timetable', title: t.nav.examTimetable },
     { route: 'parent-sms', title: t.nav.parentSms },
   ];
 
@@ -233,8 +247,164 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
   const totalEmployment = stats.permanent + stats.contract || 1;
   const permPct = Math.round((stats.permanent / totalEmployment) * 100);
 
+  if (isUnlinkedAccount) {
+    return (
+      <div className="max-w-2xl mx-auto space-y-5 py-2 sm:py-6">
+        {/* Live Firestore / Offline Error Banner */}
+        {syncError && (
+          <section
+            role="alert"
+            className="rounded-2xl border-2 border-[#EF4444]/40 bg-[#FEF2F2] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm"
+          >
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-[#FEE2E2] text-[#DC2626] flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-sm sm:text-base font-bold text-[#991B1B]">
+                  {language === 'SW'
+                    ? isOfflineErrorMsg
+                      ? 'Mtandao / Firestore haipatikani kwa sasa'
+                      : 'Imeshindwa kusoma data za shule'
+                    : isOfflineErrorMsg
+                      ? 'Network / Firestore is currently unreachable'
+                      : 'Could not load school data'}
+                </h3>
+                <p className="mt-0.5 text-xs sm:text-sm text-[#7F1D1D] break-words">
+                  {language === 'SW' ? 'Sababu:' : 'Reason:'}{' '}
+                  <strong className="font-mono">{syncError}</strong>
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleRetrySync}
+              disabled={retryingSync}
+              className="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 py-2 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs sm:text-sm font-semibold shrink-0 cursor-pointer disabled:opacity-60"
+            >
+              <RefreshCw className={`w-4 h-4 ${retryingSync ? 'animate-spin' : ''}`} />
+              <span>{language === 'SW' ? 'Jaribu Tena' : 'Retry'}</span>
+            </button>
+          </section>
+        )}
+
+        {/* Focused Unlinked Teacher Card (Zero Admin Icons) */}
+        <section className="rounded-2xl border-2 border-[#F59E0B]/45 bg-white p-5 sm:p-7 space-y-5 shadow-sm">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+            <div className="flex items-start gap-3.5 min-w-0">
+              <div className="w-11 h-11 rounded-2xl bg-[#FEF3C7] text-[#B45309] flex items-center justify-center shrink-0">
+                <Lock className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-base sm:text-lg font-bold text-[#142024]">
+                  {language === 'SW'
+                    ? isOfflineErrorMsg
+                      ? 'Inasubiri muunganisho wa data za shule'
+                      : 'Akaunti hii bado haijaunganishwa na shule'
+                    : isOfflineErrorMsg
+                      ? 'Waiting to connect to school data'
+                      : 'This account is not linked to a school yet'}
+                </h2>
+                <p className="mt-1 text-xs sm:text-sm text-[#475569] leading-relaxed break-words">
+                  {language === 'SW' ? (
+                    <>
+                      Umeingia kwa <strong>{user?.email || 'akaunti hii'}</strong>. Kwa usalama,
+                      icon za mfumo zitafunguka mara tu akaunti hii itakapounganishwa na wajibu
+                      (role) wako. Fungua <strong>link ya mwaliko</strong> moja kwa moja, weka{' '}
+                      <strong>msimbo wa shule</strong> hapa chini, au mwambie Mkuu wa Shule /
+                      Taaluma aongeze Gmail hii kwenye{' '}
+                      <strong>Mipangilio → Mfumo wa Pamoja wa Shule</strong>.
+                    </>
+                  ) : (
+                    <>
+                      Signed in as <strong>{user?.email || 'this account'}</strong>. For security,
+                      system icons stay hidden until this account is linked with your assigned
+                      role. Open your <strong>invite link</strong> directly, enter the{' '}
+                      <strong>school code</strong> below, or ask the Head of School / Academic to
+                      add this Gmail under <strong>Settings → Shared School System</strong>.
+                    </>
+                  )}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleRetrySync}
+              disabled={retryingSync}
+              className="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 py-2 rounded-xl bg-[#0F4C5C] hover:bg-[#0B3A46] text-white text-xs sm:text-sm font-semibold shrink-0 cursor-pointer disabled:opacity-60"
+            >
+              <RefreshCw className={`w-4 h-4 ${retryingSync ? 'animate-spin' : ''}`} />
+              <span>{language === 'SW' ? 'Angalia Uanachama' : 'Check Membership'}</span>
+            </button>
+          </div>
+
+          <JoinSchoolCard compact />
+
+          {!isOfflineErrorMsg && (
+            <div className="pt-3 border-t border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <p className="text-xs text-[#64748B]">
+                {language === 'SW'
+                  ? 'Wewe ni Mkuu wa Shule mpya unayetaka kuanzisha mfumo wa shule yako?'
+                  : 'Are you a new Head of School setting up your own school?'}
+              </p>
+              <button
+                type="button"
+                onClick={claimNewSchoolOwner}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3.5 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] hover:bg-[#E2E8F0] text-xs font-semibold text-[#334155] shrink-0 cursor-pointer"
+              >
+                <span>
+                  {language === 'SW' ? 'Anzisha Shule Yangu Mpya' : 'Create My New School'}
+                </span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
+      {/* Live Firestore Read/Permission Error Banner */}
+      {syncError && (
+        <section
+          role="alert"
+          className="rounded-2xl border-2 border-[#EF4444]/40 bg-[#FEF2F2] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm"
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-[#FEE2E2] text-[#DC2626] flex items-center justify-center shrink-0">
+              <AlertTriangle className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-sm sm:text-base font-bold text-[#991B1B]">
+                {language === 'SW'
+                  ? 'Imeshindwa kusoma data za shule'
+                  : 'Could not load school data'}
+              </h3>
+              <p className="mt-0.5 text-xs sm:text-sm text-[#7F1D1D] break-words">
+                {language === 'SW' ? 'Sababu:' : 'Reason:'}{' '}
+                <strong className="font-mono">{syncError}</strong>
+              </p>
+              <p className="mt-1 text-xs text-[#991B1B]/80">
+                {language === 'SW'
+                  ? 'Bonyeza "Jaribu Tena". Tatizo likiendelea, tuma ujumbe huu mfupi ulio hapo juu.'
+                  : 'Tap "Retry". If this keeps appearing, share the short reason shown above.'}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleRetrySync}
+            disabled={retryingSync}
+            className="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 py-2 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs sm:text-sm font-semibold shrink-0 cursor-pointer disabled:opacity-60"
+          >
+            <RefreshCw className={`w-4 h-4 ${retryingSync ? 'animate-spin' : ''}`} />
+            <span>{language === 'SW' ? 'Jaribu Tena' : 'Retry'}</span>
+          </button>
+        </section>
+      )}
+
       {/* Active School Term & Year — Luminous Dual-Logo HD Showcase */}
       <section className="p-[3.5px] rounded-[26px] md:rounded-[32px] bg-gradient-to-r from-[#16A34A] via-[#FACC15] to-[#0EA5E9] shadow-[0_22px_48px_-18px_rgba(14,165,233,0.34),0_12px_28px_-14px_rgba(22,163,74,0.28)]">
         <div className="relative overflow-hidden rounded-[23px] md:rounded-[29px] bg-[radial-gradient(ellipse_at_10%_18%,rgba(22,163,74,0.16)_0%,transparent_48%),radial-gradient(ellipse_at_90%_16%,rgba(14,165,233,0.2)_0%,transparent_48%),radial-gradient(ellipse_at_50%_96%,rgba(250,204,21,0.2)_0%,transparent_54%),linear-gradient(135deg,#FFFFFF_0%,#F4FAFF_50%,#F1FBF5_100%)]">
@@ -412,11 +582,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
 
       {/* HD Announcement Poster Display Card (Managed from Academic Portal) */}
       <AnnouncementDisplayCard onNavigate={onNavigate} />
-
-      {/* Quick join card for teachers/parents signing in with their own Gmail before joining a school */}
-      {isSchoolOwner && !sharedSchool && classes.length === 0 && students.length === 0 && (
-        <JoinSchoolCard />
-      )}
 
       {/* Setup guidance banner when fresh (admin roles only) */}
       {needsSetup && canSeeSettings && (

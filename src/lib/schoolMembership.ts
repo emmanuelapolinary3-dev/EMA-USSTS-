@@ -326,7 +326,8 @@ export function clearPendingInvite(): void {
 }
 
 export async function lookupMySchoolMembership(
-  userEmail: string
+  userEmail: string,
+  onError?: (err: unknown) => void
 ): Promise<MemberDirectoryEntry | null> {
   const email = normalizeEmail(userEmail);
   if (!email) return null;
@@ -340,6 +341,7 @@ export async function lookupMySchoolMembership(
     return data;
   } catch (error) {
     console.warn('lookupMySchoolMembership warning:', path, error);
+    onError?.(error);
     return null;
   }
 }

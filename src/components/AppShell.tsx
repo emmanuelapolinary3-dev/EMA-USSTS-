@@ -35,6 +35,8 @@ const PHASE_B_NAV: NavItem[] = [
   { route: 'exams', labelKey: 'exams' },
   { route: 'results', labelKey: 'results' },
   { route: 'report-cards', labelKey: 'reportCards' },
+  { route: 'certificates', labelKey: 'certificates' },
+  { route: 'exam-timetable', labelKey: 'examTimetable' },
   { route: 'parent-sms', labelKey: 'parentSms' },
 ];
 
@@ -88,8 +90,13 @@ export const AppShell: React.FC<AppShellProps> = ({
     examBudgets,
     dutyLetters,
   } = useApp();
-  const effectiveRoles = activeRoles && activeRoles.length > 0 ? activeRoles : [activeRole];
-  const roleLabel = formatRolesLabel(effectiveRoles, language);
+  const effectiveRoles = activeRoles !== undefined ? activeRoles : [activeRole];
+  const roleLabel =
+    effectiveRoles.length === 0
+      ? language === 'SW'
+        ? 'Haijaunganishwa'
+        : 'Not linked'
+      : formatRolesLabel(effectiveRoles, language);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [, setLockTick] = useState(0);
 
@@ -423,6 +430,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         const visibleTabs = MOBILE_BOTTOM_TABS.filter((item) =>
           canRolesAccessRoute(effectiveRoles, item.route)
         );
+        if (visibleTabs.length <= 1) return null;
         const colClass =
           visibleTabs.length <= 2
             ? 'grid-cols-2'

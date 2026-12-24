@@ -213,3 +213,95 @@
 .print-only {
   display: none;
 }
+
+/* Dedicated A4 print layouts for Attendance Reports & Luminous Monthly Cover Page */
+@media print {
+  @page att-cover {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  @page att-portrait {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  @page att-landscape {
+    size: A4 landscape;
+    margin: 8mm;
+  }
+
+  .att-cover-page {
+    page: att-cover;
+    width: 210mm !important;
+    min-height: 296mm !important;
+    max-height: 297mm !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    overflow: hidden !important;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .att-report-portrait {
+    page: att-portrait;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .att-report-landscape {
+    page: att-landscape;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+}
+
+/* Luxury engraved serif typography & exact A4 Landscape print styling for Certificate Awards */
+.cert-font-display {
+  font-family: "Cinzel", Georgia, "Times New Roman", serif;
+}
+
+.cert-font-serif {
+  font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+}
+
+@media print {
+  @page cert-landscape {
+    size: A4 landscape;
+    margin: 0;
+  }
+
+  .cert-print-page {
+    page: cert-landscape;
+    width: 297mm !important;
+    height: 209.5mm !important;
+    max-height: 210mm !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    overflow: hidden !important;
+    page-break-after: always;
+    break-after: page;
+    page-break-inside: avoid;
+    break-inside: avoid;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .cert-print-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+}
+

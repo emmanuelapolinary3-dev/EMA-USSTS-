@@ -29,6 +29,8 @@ const ALL_ROUTES: readonly AppRoute[] = [
   'exams',
   'results',
   'report-cards',
+  'certificates',
+  'exam-timetable',
   'parent-sms',
   'head-portal',
   'academic-portal',

@@ -93,6 +93,7 @@ export interface Student {
   className: string;
   stream?: string;
   parentPhone?: string;
+  subjectCodes?: string[];
   createdAt?: Timestamp | null;
   updatedAt?: Timestamp | null;
 }
@@ -120,6 +121,7 @@ export const FIELD_LIMITS = {
   subjectCode: 12,
   admissionNo: 30,
   studentFullName: 80,
+  studentSubjectCodesMax: 25,
   // Phase B limits
   examTitle: 80,
   resultGrade: 4,
@@ -443,6 +445,8 @@ export type AppRoute =
   | 'exams'
   | 'results'
   | 'report-cards'
+  | 'certificates'
+  | 'exam-timetable'
   | 'parent-sms'
   // Phase C routes
   | 'head-portal'
@@ -458,6 +462,8 @@ export const PHASE_B_ROUTES: readonly AppRoute[] = [
   'exams',
   'results',
   'report-cards',
+  'certificates',
+  'exam-timetable',
   'parent-sms',
 ];
 

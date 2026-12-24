@@ -9,10 +9,22 @@ import {
   Send,
   CalendarCheck,
   FolderOpen,
+  FileDown,
+  FileSpreadsheet,
+  Sparkles,
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { isAdminRoles } from '../lib/accessControl';
 import { PHASE_B_TRANSLATIONS } from '../i18n/phaseBTranslations';
+import {
+  buildAttendanceCsv,
+  buildAttendanceReportData,
+  buildAttendanceReportFilename,
+  getMonthKey,
+  getWeekBounds,
+  type AttendanceReportMode,
+} from '../lib/attendanceReport';
+import { AttendanceReportView } from '../components/AttendanceReportView';
 import {
   createAttendanceRecord,
   updateAttendanceRecord,
@@ -47,6 +59,8 @@ export const AttendancePage: React.FC = () => {
     assignedClassId,
     assignedStream,
     profile,
+    t,
+    user,
     language,
     classes,
     students,
@@ -74,7 +88,7 @@ export const AttendancePage: React.FC = () => {
   const pt = PHASE_B_TRANSLATIONS[language].attendance;
   const ptSms = PHASE_B_TRANSLATIONS[language].sms;
 
-  const [tab, setTab] = useState<'take' | 'history'>('take');
+  const [tab, setTab] = useState<'take' | 'history' | 'reports'>('take');
   const [dateKey, setDateKey] = useState<string>(todayKey);
   const [classId, setClassId] = useState<string>(() =>
     classLocked ? assignedClassId : classes[0]?.id || ''
@@ -86,12 +100,39 @@ export const AttendancePage: React.FC = () => {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
+  // Daily / Weekly / Monthly PDF Report state
+  const [reportMode, setReportMode] = useState<AttendanceReportMode>('monthly');
+  const [reportDateKey, setReportDateKey] = useState<string>(todayKey);
+  const [reportWeekKey, setReportWeekKey] = useState<string>(todayKey);
+  const [reportMonthKey, setReportMonthKey] = useState<string>(() => getMonthKey(todayKey()));
+  const [reportTypeFilter, setReportTypeFilter] = useState<AttendanceType | 'ALL'>('ALL');
+  const [includeCoverPage, setIncludeCoverPage] = useState<boolean>(() => {
+    try {
+      const saved = window.localStorage.getItem('ema_att_cover_page_v1');
+      return saved === null ? true : saved === '1';
+    } catch {
+      return true;
+    }
+  });
+
   const [deleteTarget, setDeleteTarget] = useState<AttendanceRecord | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   // Absentee SMS modal
   const [smsModalOpen, setSmsModalOpen] = useState(false);
   const [sendingId, setSendingId] = useState<string | null>(null);
+
+  const toggleCoverPage = () => {
+    setIncludeCoverPage((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('ema_att_cover_page_v1', next ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (classLocked && classId !== assignedClassId) {
@@ -323,6 +364,71 @@ export const AttendancePage: React.FC = () => {
     ? `${selectedClass.name}${stream || selectedClass.stream ? ` ${stream || selectedClass.stream}` : ''}`
     : '';
 
+  const reportData = useMemo(
+    () =>
+      buildAttendanceReportData({
+        mode: reportMode,
+        dateKey: reportDateKey,
+        weekAnchorKey: reportWeekKey,
+        monthKey: reportMonthKey,
+        classId,
+        stream,
+        attendanceTypeFilter: reportTypeFilter,
+        students,
+        records: visibleHistoryRecords,
+        language,
+      }),
+    [
+      reportMode,
+      reportDateKey,
+      reportWeekKey,
+      reportMonthKey,
+      classId,
+      stream,
+      reportTypeFilter,
+      students,
+      visibleHistoryRecords,
+      language,
+    ]
+  );
+
+  const reportTypeLabel =
+    reportTypeFilter === 'ALL'
+      ? language === 'SW'
+        ? 'Aina Zote'
+        : 'All Types'
+      : pt.types[reportTypeFilter];
+
+  const resolvedWeekBounds = useMemo(() => getWeekBounds(reportWeekKey), [reportWeekKey]);
+
+  const handlePrintReportPdf = () => {
+    const prevTitle = document.title;
+    document.title = buildAttendanceReportFilename(reportMode, reportData.periodTitle, classLabel);
+    window.print();
+    window.setTimeout(() => {
+      document.title = prevTitle;
+    }, 600);
+  };
+
+  const handleDownloadCsv = () => {
+    const csv = buildAttendanceCsv(reportData, classLabel, language);
+    const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${buildAttendanceReportFilename(reportMode, reportData.periodTitle, classLabel)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    notify(
+      language === 'SW'
+        ? 'Faili la Excel/CSV limepakuliwa.'
+        : 'Excel/CSV file downloaded.',
+      'success'
+    );
+  };
+
   return (
     <div className="space-y-5">
       {/* Top Bar */}
@@ -346,7 +452,48 @@ export const AttendancePage: React.FC = () => {
           >
             {pt.tabHistory} ({visibleHistoryRecords.length})
           </button>
+          <button
+            type="button"
+            onClick={() => setTab('reports')}
+            className={`inline-flex items-center gap-1.5 min-h-[36px] px-4 rounded-lg text-xs sm:text-sm font-semibold cursor-pointer transition-colors ${
+              tab === 'reports' ? 'bg-white text-[#0F4C5C] shadow-xs' : 'text-[#526369] hover:text-[#142024]'
+            }`}
+          >
+            <FileDown className="w-4 h-4" />
+            <span>{language === 'SW' ? 'Pakua PDF' : 'Export PDF'}</span>
+          </button>
         </div>
+
+        {tab === 'reports' && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleDownloadCsv}
+              disabled={reportData.totalStudents === 0}
+              className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-lg border border-[#C7D4D8] bg-white text-[#142024] text-xs font-semibold hover:bg-[#E7EFF1] disabled:opacity-45 cursor-pointer"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-[#059669]" />
+              <span>{language === 'SW' ? 'Pakua Excel/CSV' : 'Export CSV'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handlePrintReportPdf}
+              disabled={reportData.totalStudents === 0}
+              className="inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-lg bg-[#0F4C5C] text-white text-xs sm:text-sm font-semibold hover:bg-[#0B3A46] disabled:opacity-45 cursor-pointer shadow-xs"
+            >
+              <FileDown className="w-4 h-4" />
+              <span>
+                {language === 'SW'
+                  ? reportMode === 'monthly' && includeCoverPage
+                    ? 'Pakua PDF (na Cover Page)'
+                    : 'Pakua PDF'
+                  : reportMode === 'monthly' && includeCoverPage
+                    ? 'Download PDF (with Cover)'
+                    : 'Download PDF'}
+              </span>
+            </button>
+          </div>
+        )}
 
         {tab === 'take' && (
           <div className="flex flex-wrap items-center gap-2">
@@ -603,7 +750,7 @@ export const AttendancePage: React.FC = () => {
             )}
           </div>
         </>
-      ) : (
+      ) : tab === 'history' ? (
         /* History Tab */
         <div className="bg-white border border-[#C7D4D8] rounded-xl overflow-hidden">
           {visibleHistoryRecords.length === 0 ? (
@@ -674,6 +821,207 @@ export const AttendancePage: React.FC = () => {
               </table>
             </div>
           )}
+        </div>
+      ) : (
+        /* Reports / PDF Export Tab (Daily, Weekly, Monthly + Luminous Cover Page Switch) */
+        <div className="space-y-5">
+          {/* Controls Panel */}
+          <div className="no-print bg-white border border-[#C7D4D8] rounded-2xl p-4 sm:p-5 space-y-4 shadow-xs">
+            {/* Period Switcher */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm sm:text-base font-bold text-[#0B2545]">
+                  {language === 'SW'
+                    ? 'Pakua Ripoti ya Mahudhurio (PDF / Excel)'
+                    : 'Download Attendance Reports (PDF / CSV)'}
+                </h3>
+                <p className="text-xs text-[#526369] mt-0.5">
+                  {language === 'SW'
+                    ? 'Chagua Siku, Wiki, au Mwezi husika. PDF ya Mwezi inaweza kutoka na Cover Page angavu au bila.'
+                    : 'Pick Day, Week, or Month. Monthly PDFs can include a bright cover page or export register only.'}
+                </p>
+              </div>
+              <div className="inline-flex items-center p-1 rounded-xl bg-[#E7EFF1] border border-[#C7D4D8] self-start shrink-0">
+                {(
+                  [
+                    { id: 'daily', sw: 'Siku', en: 'Daily' },
+                    { id: 'weekly', sw: 'Wiki', en: 'Weekly' },
+                    { id: 'monthly', sw: 'Mwezi', en: 'Monthly' },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setReportMode(item.id)}
+                    className={`min-h-[36px] px-4 rounded-lg text-xs sm:text-sm font-semibold cursor-pointer transition-colors ${
+                      reportMode === item.id
+                        ? 'bg-[#0F4C5C] text-white shadow-xs'
+                        : 'text-[#475569] hover:text-[#0B2545]'
+                    }`}
+                  >
+                    {language === 'SW' ? item.sw : item.en}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Pickers Row */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {reportMode === 'daily' && (
+                <div>
+                  <label className="block text-xs font-medium text-[#526369] mb-1">
+                    {language === 'SW' ? 'Chagua Tarehe' : 'Select Date'}
+                  </label>
+                  <input
+                    type="date"
+                    value={reportDateKey}
+                    onChange={(e) => setReportDateKey(e.target.value)}
+                    className="w-full min-h-[40px] px-3 rounded-lg border border-[#C7D4D8] text-sm font-mono bg-white"
+                  />
+                </div>
+              )}
+
+              {reportMode === 'weekly' && (
+                <div>
+                  <label className="block text-xs font-medium text-[#526369] mb-1">
+                    {language === 'SW'
+                      ? `Wiki (${resolvedWeekBounds.startKey} → ${resolvedWeekBounds.endKey})`
+                      : `Week (${resolvedWeekBounds.startKey} → ${resolvedWeekBounds.endKey})`}
+                  </label>
+                  <input
+                    type="date"
+                    value={reportWeekKey}
+                    onChange={(e) => setReportWeekKey(e.target.value)}
+                    className="w-full min-h-[40px] px-3 rounded-lg border border-[#C7D4D8] text-sm font-mono bg-white"
+                  />
+                </div>
+              )}
+
+              {reportMode === 'monthly' && (
+                <div>
+                  <label className="block text-xs font-medium text-[#526369] mb-1">
+                    {language === 'SW' ? 'Chagua Mwezi' : 'Select Month'}
+                  </label>
+                  <input
+                    type="month"
+                    value={reportMonthKey}
+                    onChange={(e) => setReportMonthKey(e.target.value)}
+                    className="w-full min-h-[40px] px-3 rounded-lg border border-[#C7D4D8] text-sm font-mono bg-white"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-medium text-[#526369] mb-1">{pt.classLabel}</label>
+                <select
+                  value={classId}
+                  disabled={classLocked}
+                  onChange={(e) => {
+                    setClassId(e.target.value);
+                    setStream('');
+                  }}
+                  className="w-full min-h-[40px] px-3 rounded-lg border border-[#C7D4D8] bg-white text-sm disabled:bg-[#F1F5F9] disabled:text-[#334155]"
+                >
+                  {visibleClasses.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                      {c.stream ? ` ${c.stream}` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#526369] mb-1">{pt.streamLabel}</label>
+                <select
+                  value={stream}
+                  disabled={streamLocked}
+                  onChange={(e) => setStream(e.target.value)}
+                  className="w-full min-h-[40px] px-3 rounded-lg border border-[#C7D4D8] bg-white text-sm font-mono disabled:bg-[#F1F5F9] disabled:text-[#334155]"
+                >
+                  {!streamLocked && <option value="">{language === 'SW' ? 'Yote' : 'All'}</option>}
+                  {(streamLocked ? [assignedStream] : classStreams).map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#526369] mb-1">{pt.typeLabel}</label>
+                <select
+                  value={reportTypeFilter}
+                  onChange={(e) => setReportTypeFilter(e.target.value as AttendanceType | 'ALL')}
+                  className="w-full min-h-[40px] px-3 rounded-lg border border-[#C7D4D8] bg-white text-sm"
+                >
+                  <option value="ALL">
+                    {language === 'SW' ? 'Aina Zote' : 'All Types'}
+                  </option>
+                  {ATTENDANCE_TYPES.map((type) => (
+                    <option key={type} value={type}>
+                      {pt.types[type]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Luminous Monthly Cover Page Switch */}
+            {reportMode === 'monthly' && (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-[#0EA5E9]/30 bg-gradient-to-r from-[#F0FDFA] via-[#F0F9FF] to-[#FFFBEB] px-4 py-3.5">
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-white border border-[#0EA5E9]/30 text-[#0284C7] flex items-center justify-center shrink-0 shadow-xs">
+                    <Sparkles className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-[#0B2545]">
+                      {language === 'SW'
+                        ? 'Weka Cover Page angavu kwenye PDF ya mwezi'
+                        : 'Include luminous cover page in monthly PDF'}
+                    </div>
+                    <div className="text-xs text-[#475569] mt-0.5">
+                      {includeCoverPage
+                        ? language === 'SW'
+                          ? 'IMEWASHWA — PDF itatoka na ukurasa wa jalada angavu (ukurasa 1) kisha sajili ya mwezi (landscape).'
+                          : 'ON — Exports bright executive cover page (page 1) followed by the monthly landscape register.'
+                        : language === 'SW'
+                          ? 'IMEZIMWA — PDF itatoka na jedwali la sajili ya mwezi pekee bila jalada.'
+                          : 'OFF — Exports only the monthly register table without a cover page.'}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={includeCoverPage}
+                  onClick={toggleCoverPage}
+                  className={`relative inline-flex h-7 w-13 shrink-0 items-center rounded-full border-2 border-transparent transition-colors cursor-pointer ${
+                    includeCoverPage ? 'bg-[#059669]' : 'bg-[#CBD5E1]'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-5.5 w-5.5 transform rounded-full bg-white shadow-sm transition-transform ${
+                      includeCoverPage ? 'translate-x-6' : 'translate-x-0.5'
+                    }`}
+                  />
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Live Print-Ready Preview */}
+          <AttendanceReportView
+            data={reportData}
+            profile={profile}
+            schoolLevelLabel={profile ? t.levels[profile.schoolLevel] : t.levels.O_LEVEL}
+            termLabel={profile ? t.terms[profile.currentTerm] : t.terms.TERM_1}
+            classLabel={classLabel}
+            attendanceTypeLabel={reportTypeLabel}
+            language={language}
+            includeCoverPage={includeCoverPage}
+            preparedByName={user?.displayName || undefined}
+          />
         </div>
       )}
 

@@ -12,9 +12,18 @@ import {
   query,
   limit,
   orderBy,
+  enableNetwork,
   type Timestamp,
 } from 'firebase/firestore';
-import { auth, db, googleProvider, testConnection, handleFirestoreError, OperationType } from '../lib/firebase';
+import {
+  auth,
+  db,
+  googleProvider,
+  testConnection,
+  handleFirestoreError,
+  isOfflineError,
+  OperationType,
+} from '../lib/firebase';
 import { ensureSchoolProfile, updateUserLanguage } from '../lib/firestoreService';
 import {
   formatRolesLabel,
@@ -65,6 +74,8 @@ interface AppContextValue {
   user: User | null;
   schoolId: string | null;
   isSchoolOwner: boolean;
+  isUnlinkedAccount: boolean;
+  claimNewSchoolOwner: () => void;
   membership: MemberDirectoryEntry | null;
   serverRole: AccessRole;
   serverRoles: AccessRole[];
@@ -77,6 +88,7 @@ interface AppContextValue {
   joinRequests: SchoolJoinRequest[];
   sharedAnnouncement: SchoolAnnouncement | null;
   refreshMembership: () => Promise<void>;
+  syncError: string | null;
   authReady: boolean;
   dataLoading: boolean;
   language: Language;
@@ -132,7 +144,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [schoolInvites, setSchoolInvites] = useState<SchoolInvite[]>([]);
   const [joinRequests, setJoinRequests] = useState<SchoolJoinRequest[]>([]);
   const [sharedAnnouncement, setSharedAnnouncement] = useState<SchoolAnnouncement | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [dataLoading, setDataLoading] = useState(false);
+  const [claimedOwnerUid, setClaimedOwnerUid] = useState<string | null>(null);
   const [language, setLanguageState] = useState<Language>(getInitialLanguage);
   const [profile, setProfile] = useState<SchoolProfile | null>(null);
   const [classes, setClasses] = useState<SchoolClass[]>([]);
@@ -164,8 +178,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const refreshMembership = useCallback(async () => {
+    try {
+      await enableNetwork(db);
+    } catch {
+      // ignore if network enable fails transiently
+    }
+    setSyncError(null);
     setMembershipTick((prev) => prev + 1);
   }, []);
+
+  const claimNewSchoolOwner = useCallback(() => {
+    if (!user?.uid) return;
+    try {
+      localStorage.setItem(`ema_new_school_owner_${user.uid}`, '1');
+    } catch {
+      // ignore storage errors
+    }
+    setClaimedOwnerUid(user.uid);
+    void ensureSchoolProfile(user.uid, getInitialLanguage()).catch((err) => {
+      console.error('ensureSchoolProfile error:', err);
+    });
+  }, [user?.uid]);
 
   useEffect(() => {
     // Capture invite token immediately on initial page load (even before Google sign-in)
@@ -202,11 +235,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   useEffect(() => {
-    testConnection();
+    let active = true;
+    void testConnection().then((online) => {
+      if (!active || online) return;
+      setSyncError('firestore (offline — backend unreachable)');
+    });
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
       setAuthReady(true);
-      if (!currentUser) {
+      if (currentUser) {
+        try {
+          const claimed = localStorage.getItem(`ema_new_school_owner_${currentUser.uid}`) === '1';
+          setClaimedOwnerUid(claimed ? currentUser.uid : null);
+        } catch {
+          setClaimedOwnerUid(null);
+        }
+      } else {
+        setClaimedOwnerUid(null);
         setSchoolId(null);
         setMembership(null);
         setServerRole('HEAD_OF_SCHOOL');
@@ -219,7 +264,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setDataLoading(false);
       }
     });
-    return unsubscribe;
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, [clearSchoolState]);
 
   // Step 1: Redeem any pending direct invite link, then resolve which shared school this Gmail belongs to
@@ -227,11 +275,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!authReady || !user) return;
     let active = true;
     setMembershipResolved(false);
+    setSyncError(null);
     setDataLoading(true);
+
+    const captureErr = (label: string, err: unknown) => {
+      const code = (err as { code?: string })?.code || '';
+      const rawMsg = err instanceof Error ? err.message : String(err);
+      const shortReason = code || (rawMsg.includes('permission') ? 'permission-denied' : rawMsg.slice(0, 120));
+      setSyncError(`${label} (${shortReason})`);
+    };
 
     const resolve = async () => {
       const email = user.email;
-      let entry = email ? await lookupMySchoolMembership(email) : null;
+      let entry = email
+        ? await lookupMySchoolMembership(email, (err) => captureErr('memberDirectory', err))
+        : null;
       if (!active) return;
 
       // Auto-redeem direct invite link if present and user isn't already linked to a school
@@ -298,6 +356,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
         } catch (err) {
           console.error('Invite redemption failed:', err);
+          captureErr('invite', err);
           notify(
             getInitialLanguage() === 'SW'
               ? 'Imeshindwa kutumia kiungo cha mwaliko. Hakikisha unatumia Gmail iliyothibitishwa na jaribu tena.'
@@ -439,7 +498,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     };
 
-    if (ownerMode) {
+    // Do not auto-create an empty "EMA School" profile doc for unlinked teachers opening their own UID workspace
+    if (ownerMode && claimedOwnerUid === user.uid) {
       ensureSchoolProfile(schoolId, getInitialLanguage()).catch((err) => {
         console.error('ensureSchoolProfile error:', err);
       });
@@ -447,11 +507,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const unsubs: Array<() => void> = [];
 
+    const recordSnapshotError = (label: string, error: unknown) => {
+      if (isOfflineError(error)) {
+        setSyncError(`${label} (offline)`);
+        return;
+      }
+      const code = (error as { code?: string })?.code || '';
+      const rawMsg = error instanceof Error ? error.message : String(error);
+      const shortReason = code || (rawMsg.includes('permission') ? 'permission-denied' : rawMsg.slice(0, 100));
+      setSyncError(`${label} (${shortReason})`);
+    };
+
+    const clearOfflineBanner = (fromCache: boolean) => {
+      if (!fromCache) {
+        setSyncError((prev) => (prev && prev.includes('offline') ? null : prev));
+      }
+    };
+
     const profilePath = `users/${schoolId}`;
     unsubs.push(
       onSnapshot(
         doc(db, 'users', schoolId),
         (snap) => {
+          clearOfflineBanner(snap.metadata.fromCache);
           if (snap.exists()) {
             const data = snap.data() as SchoolProfile;
             setProfile(data);
@@ -465,7 +543,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         },
         (error) => {
           markLoaded('profile');
-          handleFirestoreError(error, OperationType.GET, profilePath);
+          recordSnapshotError('profile', error);
+          if (!isOfflineError(error)) {
+            handleFirestoreError(error, OperationType.GET, profilePath);
+          }
         }
       )
     );
@@ -475,6 +556,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       onSnapshot(
         query(collection(db, 'users', schoolId, 'classes'), orderBy('name'), limit(200)),
         (snap) => {
+          clearOfflineBanner(snap.metadata.fromCache);
           setClasses(
             snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<SchoolClass, 'id'>) }))
           );
@@ -482,7 +564,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         },
         (error) => {
           markLoaded('classes');
-          handleFirestoreError(error, OperationType.LIST, classesPath);
+          recordSnapshotError('classes', error);
+          if (!isOfflineError(error)) {
+            handleFirestoreError(error, OperationType.LIST, classesPath);
+          }
         }
       )
     );
@@ -500,7 +585,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           },
           (error) => {
             markLoaded('teachers');
-            handleFirestoreError(error, OperationType.LIST, teachersPath);
+            recordSnapshotError('teachers', error);
+            if (!isOfflineError(error)) {
+              handleFirestoreError(error, OperationType.LIST, teachersPath);
+            }
           }
         )
       );
@@ -519,7 +607,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           },
           (error) => {
             markLoaded('subjects');
-            handleFirestoreError(error, OperationType.LIST, subjectsPath);
+            recordSnapshotError('subjects', error);
+            if (!isOfflineError(error)) {
+              handleFirestoreError(error, OperationType.LIST, subjectsPath);
+            }
           }
         )
       );
@@ -537,7 +628,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         },
         (error) => {
           markLoaded('students');
-          handleFirestoreError(error, OperationType.LIST, studentsPath);
+          recordSnapshotError('students', error);
+          if (!isOfflineError(error)) {
+            handleFirestoreError(error, OperationType.LIST, studentsPath);
+          }
         }
       )
     );
@@ -553,7 +647,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             );
           },
           (error) => {
-            handleFirestoreError(error, OperationType.LIST, attendancePath);
+            recordSnapshotError('attendance', error);
+            if (!isOfflineError(error)) {
+              handleFirestoreError(error, OperationType.LIST, attendancePath);
+            }
           }
         )
       );
@@ -570,7 +667,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             );
           },
           (error) => {
-            handleFirestoreError(error, OperationType.LIST, timetablePath);
+            recordSnapshotError('timetable', error);
+            if (!isOfflineError(error)) {
+              handleFirestoreError(error, OperationType.LIST, timetablePath);
+            }
           }
         )
       );
@@ -585,7 +685,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             setExams(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Exam, 'id'>) })));
           },
           (error) => {
-            handleFirestoreError(error, OperationType.LIST, examsPath);
+            recordSnapshotError('exams', error);
+            if (!isOfflineError(error)) {
+              handleFirestoreError(error, OperationType.LIST, examsPath);
+            }
           }
         )
       );
@@ -600,7 +703,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             );
           },
           (error) => {
-            handleFirestoreError(error, OperationType.LIST, resultsPath);
+            recordSnapshotError('examResults', error);
+            if (!isOfflineError(error)) {
+              handleFirestoreError(error, OperationType.LIST, resultsPath);
+            }
           }
         )
       );
@@ -615,7 +721,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             setSmsLogs(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<SmsLog, 'id'>) })));
           },
           (error) => {
-            handleFirestoreError(error, OperationType.LIST, smsPath);
+            recordSnapshotError('smsLogs', error);
+            if (!isOfflineError(error)) {
+              handleFirestoreError(error, OperationType.LIST, smsPath);
+            }
           }
         )
       );
@@ -757,9 +866,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         unsub();
       }
     };
-  }, [authReady, user?.uid, membershipResolved, schoolId, serverRoles.join(','), clearSchoolState]);
+  }, [authReady, user?.uid, membershipResolved, schoolId, claimedOwnerUid, serverRoles.join(','), clearSchoolState]);
 
   const isSchoolOwner = Boolean(user?.uid && schoolId === user.uid);
+  const hasOwnSchoolData = Boolean(
+    sharedSchool ||
+      classes.length > 0 ||
+      students.length > 0 ||
+      teachers.length > 0 ||
+      (profile && profile.schoolName && profile.schoolName !== 'EMA School')
+  );
+  const isUnlinkedAccount = Boolean(
+    user?.uid &&
+      membershipResolved &&
+      !dataLoading &&
+      !membership &&
+      isSchoolOwner &&
+      !hasOwnSchoolData &&
+      claimedOwnerUid !== user.uid
+  );
 
   const signInWithGoogle = useCallback(async () => {
     try {
@@ -798,6 +923,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       user,
       schoolId,
       isSchoolOwner,
+      isUnlinkedAccount,
+      claimNewSchoolOwner,
       membership,
       serverRole,
       serverRoles,
@@ -810,6 +937,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       joinRequests,
       sharedAnnouncement,
       refreshMembership,
+      syncError,
       authReady,
       dataLoading,
       language,
@@ -837,6 +965,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       user,
       schoolId,
       isSchoolOwner,
+      isUnlinkedAccount,
+      claimNewSchoolOwner,
       membership,
       serverRole,
       serverRoles,
@@ -849,6 +979,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       joinRequests,
       sharedAnnouncement,
       refreshMembership,
+      syncError,
       authReady,
       dataLoading,
       language,
