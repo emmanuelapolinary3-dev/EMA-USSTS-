@@ -444,6 +444,7 @@ export type AppRoute =
   | 'timetable'
   | 'exams'
   | 'results'
+  | 'results-analysis'
   | 'report-cards'
   | 'certificates'
   | 'exam-timetable'
@@ -461,6 +462,7 @@ export const PHASE_B_ROUTES: readonly AppRoute[] = [
   'timetable',
   'exams',
   'results',
+  'results-analysis',
   'report-cards',
   'certificates',
   'exam-timetable',

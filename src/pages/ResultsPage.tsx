@@ -38,9 +38,10 @@ type CellDisplayMode = 'combined' | 'score' | 'grade';
 
 interface ResultsPageProps {
   onNavigate: (route: AppRoute) => void;
+  mode?: 'results' | 'analysis';
 }
 
-export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
+export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate, mode = 'results' }) => {
   const {
     schoolId,
     profile,
@@ -81,7 +82,13 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
   const [selectedStream, setSelectedStream] = useState<string>('ALL');
   const [selectedExamTitle, setSelectedExamTitle] = useState<string>('');
 
-  const [activeTab, setActiveTab] = useState<ResultsTab>('overview');
+  const isAnalysisMode = mode === 'analysis';
+  const [activeTab, setActiveTab] = useState<ResultsTab>(() =>
+    mode === 'analysis' ? 'subjects' : 'overview'
+  );
+  useEffect(() => {
+    setActiveTab(mode === 'analysis' ? 'subjects' : 'overview');
+  }, [mode]);
   const [cellMode, setCellMode] = useState<CellDisplayMode>('combined');
   const [searchQuery, setSearchQuery] = useState('');
   const [genderFilter, setGenderFilter] = useState<'ALL' | 'M' | 'F'>('ALL');
@@ -296,12 +303,52 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
   // Scoped subject teachers see only their assigned subject columns
   if (isSubjectScoped && primaryExam && analysis) {
     return (
-      <div className="space-y-5">
-        <div className="no-print bg-white border border-[#C7D4D8] rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="space-y-5 bg-[#FDF7DA] -mx-3 sm:-mx-5 lg:-mx-6 px-3 sm:px-5 lg:px-6 py-4 sm:py-5 rounded-2xl min-h-[calc(100vh-110px)] print:bg-white print:m-0 print:p-0 print:min-h-0">
+        {/* Curved MRS Purple Header Banner */}
+        <div className="no-print relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#7367EC] via-[#8377EE] to-[#9E94F5] px-5 pt-5 pb-9 text-center text-white shadow-md">
+          <div className="relative z-10">
+            <div className="text-sm sm:text-lg font-extrabold tracking-wide uppercase">
+              {schoolName}
+            </div>
+            <div className="text-[11px] font-bold tracking-[0.18em] uppercase text-white/90 mt-0.5">
+              {t.levels[primaryExam.schoolLevel]}
+            </div>
+            <div className="text-xs text-white/85 mt-0.5">
+              {new Date().toLocaleDateString(isSw ? 'sw-TZ' : 'en-US', {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+              })}
+            </div>
+          </div>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 1200 100"
+            preserveAspectRatio="none"
+            className="absolute bottom-0 left-0 w-full h-9 opacity-35"
+          >
+            <path d="M0,40 C300,95 600,0 900,55 C1050,80 1150,45 1200,30 L1200,100 L0,100 Z" fill="#FFFFFF" />
+          </svg>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 1200 80"
+            preserveAspectRatio="none"
+            className="absolute -bottom-px left-0 w-full h-6"
+          >
+            <path d="M0,35 C280,85 560,-10 880,45 C1040,70 1140,40 1200,25 L1200,80 L0,80 Z" fill="#FDF7DA" />
+          </svg>
+        </div>
+
+        <h2 className="no-print text-xl sm:text-2xl font-extrabold text-[#4A4637]">
+          School Results Analysis
+        </h2>
+
+        <div className="no-print grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <select
             value={selectedYear}
             onChange={(e) => setSelectedYear(Number(e.target.value))}
-            className="min-h-[40px] px-3 rounded-lg border border-[#C7D4D8] text-sm font-semibold"
+            className="min-h-[44px] px-3.5 rounded-lg border border-[#E5DEC3] bg-[#FAF6E8] text-sm font-semibold text-[#5C5642]"
           >
             {availableYears.map((y) => (
               <option key={y} value={y}>
@@ -312,7 +359,7 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
           <select
             value={selectedBaseClass}
             onChange={(e) => setSelectedBaseClass(e.target.value)}
-            className="min-h-[40px] px-3 rounded-lg border border-[#C7D4D8] text-sm font-semibold"
+            className="min-h-[44px] px-3.5 rounded-lg border border-[#D8CFEB] bg-white text-sm font-semibold text-[#43339B]"
           >
             {baseClassOptions.map((c) => (
               <option key={c} value={c}>
@@ -323,7 +370,7 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
           <select
             value={selectedStream}
             onChange={(e) => setSelectedStream(e.target.value)}
-            className="min-h-[40px] px-3 rounded-lg border border-[#C7D4D8] text-sm font-semibold"
+            className="min-h-[44px] px-3.5 rounded-lg border border-[#E5DEC3] bg-[#FAF6E8] text-sm font-semibold text-[#5C5642]"
           >
             <option value="ALL">All Streams</option>
             {streamOptions.map((s) => (
@@ -335,7 +382,7 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
           <select
             value={selectedExamTitle}
             onChange={(e) => setSelectedExamTitle(e.target.value)}
-            className="min-h-[40px] px-3 rounded-lg border border-[#6366F1] text-sm font-bold"
+            className="min-h-[44px] px-3.5 rounded-lg border-2 border-[#7567E8] bg-white text-sm font-bold text-[#43339B]"
           >
             {examTitleOptions.map((ti) => (
               <option key={ti} value={ti}>
@@ -345,36 +392,36 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
           </select>
         </div>
 
-        <div className="att-report-landscape print-sheet bg-white border border-[#C7D4D8] rounded-xl overflow-hidden">
+        <div className="att-report-landscape print-sheet bg-white border-2 border-[#1E293B] rounded-xl overflow-hidden shadow-sm">
           <div className="overflow-x-auto">
             <table className="print-table w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-[#BAE6FD] text-[#1E3A8A] font-bold">
-                  <th className="py-2.5 px-3">{ptEx.admHeader}</th>
-                  <th className="py-2.5 px-3">{ptEx.studentHeader}</th>
-                  <th className="py-2.5 px-2 text-center">SEX</th>
+                <tr className="bg-[#B8E6FA] text-[#465866] font-extrabold border-b border-[#9DD5EE]">
+                  <th className="py-2.5 px-3 border-r border-[#9DD5EE]">{ptEx.admHeader}</th>
+                  <th className="py-2.5 px-3 border-r border-[#9DD5EE]">{ptEx.studentHeader}</th>
+                  <th className="py-2.5 px-2 text-center border-r border-[#9DD5EE]">SEX</th>
                   {analysis.subjectCodes.map((code) => (
-                    <th key={code} className="py-2.5 px-2 text-center font-mono">
+                    <th key={code} className="py-2.5 px-2 text-center font-mono border-r border-[#9DD5EE]">
                       {code}
                     </th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E0F2FE]">
+              <tbody>
                 {analysis.candidates.map((c, idx) => (
                   <tr
                     key={c.result.id}
-                    className={idx % 2 === 1 ? 'bg-[#F0F9FF]/70' : 'bg-white'}
+                    className={`border-b border-[#CDEAF7] ${idx % 2 === 1 ? 'bg-[#E3F5FC]' : 'bg-white'}`}
                   >
-                    <td className="py-2 px-3 font-mono text-[#526369]">{c.result.admissionNo}</td>
-                    <td className="py-2 px-3 font-semibold text-[#142024]">{c.result.studentName}</td>
-                    <td className="py-2 px-2 text-center font-semibold">{c.result.gender}</td>
+                    <td className="py-2 px-3 font-mono text-[#465866] border-r border-[#CDEAF7]">{c.result.admissionNo}</td>
+                    <td className="py-2 px-3 font-bold text-[#0B2545] border-r border-[#CDEAF7]">{c.result.studentName}</td>
+                    <td className="py-2 px-2 text-center font-bold border-r border-[#CDEAF7]">{c.result.gender}</td>
                     {analysis.subjectCodes.map((code) => {
                       const sg = c.subjectGrades[code];
                       return (
                         <td
                           key={code}
-                          className="py-2 px-2 text-center font-mono font-semibold tabular-nums"
+                          className="py-2 px-2 text-center font-mono font-semibold tabular-nums border-r border-[#CDEAF7] text-[#1E293B]"
                         >
                           {sg ? sg.display : ''}
                         </td>
@@ -391,18 +438,63 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
   }
 
   return (
-    <div className="space-y-5">
-      {/* Header & 4-Step Cascaded MRS Filter Panel (Exact Screenshot 2!) */}
-      <section className="no-print bg-white border border-[#C7D4D8] rounded-2xl p-4 sm:p-6 shadow-sm space-y-4">
-        <div className="text-center space-y-1">
-          <h2 className="text-lg sm:text-xl font-extrabold text-[#0B2545] tracking-tight uppercase">
-            {isSw ? 'VIEW & ANALYZE SCHOOL RESULTS' : 'VIEW & ANALYZE SCHOOL RESULTS'}
+    <div className="space-y-5 bg-[#FDF7DA] -mx-3 sm:-mx-5 lg:-mx-6 px-3 sm:px-5 lg:px-6 py-4 sm:py-5 rounded-2xl min-h-[calc(100vh-110px)] print:bg-white print:m-0 print:p-0 print:min-h-0">
+      {/* Curved MRS Purple Header Banner */}
+      <div className="no-print relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#7367EC] via-[#8377EE] to-[#9E94F5] px-5 pt-5 pb-9 text-center text-white shadow-md">
+        <div className="relative z-10">
+          <div className="text-sm sm:text-lg font-extrabold tracking-wide uppercase">
+            {schoolName}
+          </div>
+          <div className="text-[11px] font-bold tracking-[0.18em] uppercase text-white/90 mt-0.5">
+            {primaryExam ? t.levels[primaryExam.schoolLevel] : t.levels[profile?.schoolLevel || 'O_LEVEL']}
+          </div>
+          <div className="text-xs text-white/85 mt-0.5">
+            {new Date().toLocaleDateString(isSw ? 'sw-TZ' : 'en-US', {
+              weekday: 'long',
+              year: 'numeric',
+              month: 'long',
+              day: 'numeric',
+            })}
+          </div>
+        </div>
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 1200 100"
+          preserveAspectRatio="none"
+          className="absolute bottom-0 left-0 w-full h-9 opacity-35"
+        >
+          <path d="M0,40 C300,95 600,0 900,55 C1050,80 1150,45 1200,30 L1200,100 L0,100 Z" fill="#FFFFFF" />
+        </svg>
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 1200 80"
+          preserveAspectRatio="none"
+          className="absolute -bottom-px left-0 w-full h-6"
+        >
+          <path d="M0,35 C280,85 560,-10 880,45 C1040,70 1140,40 1200,25 L1200,80 L0,80 Z" fill="#FDF7DA" />
+        </svg>
+      </div>
+
+      {/* Heading & 4-Step Cascaded MRS Filter Panel directly on Cream Canvas */}
+      <section className="no-print space-y-4">
+        <div className="space-y-1">
+          <h2 className="text-xl sm:text-2xl font-extrabold text-[#4A4637]">
+            {isAnalysisMode ? 'School Results Analysis' : 'School Results'}
           </h2>
-          <p className="text-xs sm:text-sm text-[#526369]">
-            {isSw
-              ? 'Chagua mwaka, darasa, mkondo na mtihani ili kupata uchambuzi na matokeo kamili.'
-              : 'Select year, class, stream and exam to get accurate summary reports.'}
-          </p>
+          <div className="text-center pt-1">
+            <h3 className="text-base sm:text-lg font-extrabold text-[#0B2545] tracking-[0.04em] uppercase">
+              {isAnalysisMode ? 'VIEW & ANALYZE SCHOOL RESULTS' : 'SCHOOL RESULTS BROADSHEET'}
+            </h3>
+            <p className="text-xs sm:text-sm text-[#4A4637]/85 mt-0.5">
+              {isAnalysisMode
+                ? isSw
+                  ? 'Chagua mwaka, darasa, mkondo na mtihani kwa uchambuzi wa masomo, wastani na GPA.'
+                  : 'Select year, class, stream and exam for subject performance, averages and GPA analysis.'
+                : isSw
+                  ? 'Chagua mwaka, darasa, mkondo na mtihani kuona matokeo ya mikondo yote na muhtasari wa divisheni.'
+                  : 'Select year, class, stream and exam to view broadsheet results and division summary.'}
+            </p>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -410,7 +502,7 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
             value={selectedYear}
             onChange={(e) => setSelectedYear(Number(e.target.value))}
             aria-label={isSw ? 'Mwaka' : 'Year'}
-            className="w-full min-h-[42px] px-3 rounded-lg border border-[#C7D4D8] bg-white text-sm font-semibold"
+            className="w-full min-h-[44px] px-3.5 rounded-lg border border-[#E5DEC3] bg-[#FAF6E8] text-sm font-semibold text-[#5C5642]"
           >
             {availableYears.map((y) => (
               <option key={y} value={y}>
@@ -426,7 +518,7 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
               setSelectedStream('ALL');
             }}
             aria-label={isSw ? 'Chagua Darasa' : 'Select Class'}
-            className="w-full min-h-[42px] px-3 rounded-lg border border-[#C7D4D8] bg-white text-sm font-semibold"
+            className="w-full min-h-[44px] px-3.5 rounded-lg border border-[#D8CFEB] bg-white text-sm font-semibold text-[#43339B]"
           >
             {baseClassOptions.length === 0 ? (
               <option value="">{isSw ? 'Hakuna darasa' : 'Select Class'}</option>
@@ -443,7 +535,7 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
             value={selectedStream}
             onChange={(e) => setSelectedStream(e.target.value)}
             aria-label={isSw ? 'Mkondo' : 'Stream'}
-            className="w-full min-h-[42px] px-3 rounded-lg border border-[#C7D4D8] bg-white text-sm font-semibold"
+            className="w-full min-h-[44px] px-3.5 rounded-lg border border-[#E5DEC3] bg-[#FAF6E8] text-sm font-semibold text-[#5C5642]"
           >
             <option value="ALL">All Streams</option>
             {streamOptions.map((s) => (
@@ -461,7 +553,7 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
               setGenderFilter('ALL');
             }}
             aria-label={isSw ? 'Chagua Mtihani' : 'Select Exam'}
-            className="w-full min-h-[42px] px-3 rounded-lg border-2 border-[#6366F1] bg-white text-sm font-bold text-[#1E1B4B]"
+            className="w-full min-h-[44px] px-3.5 rounded-lg border-2 border-[#7567E8] bg-white text-sm font-bold text-[#43339B] uppercase shadow-xs"
           >
             {examTitleOptions.length === 0 ? (
               <option value="">{isSw ? 'Chagua Mtihani' : 'Select Exam'}</option>
@@ -475,16 +567,16 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
           </select>
         </div>
 
-        {/* Exact MRS Action Buttons Strip (Screenshot 6!) */}
+        {/* Exact MRS Action Buttons Strip (Gold / Royal Blue / Deep Purple / Forest Green) */}
         {primaryExam && analysis && analysis.candidates.length > 0 && (
-          <div className="pt-3 border-t border-dashed border-[#CBD5E1] space-y-3">
+          <div className="pt-3 border-t border-dashed border-[#A8CBE0] space-y-3">
             <div className="flex flex-wrap items-center justify-center gap-2.5">
               {/* Options & Actions dropdown */}
               <div className="relative" ref={menuRef}>
                 <button
                   type="button"
                   onClick={() => setActionsMenuOpen((v) => !v)}
-                  className="inline-flex items-center gap-2 min-h-[40px] px-4 rounded-lg bg-[#FACC15] hover:bg-[#EAB308] text-[#142024] text-xs sm:text-sm font-bold cursor-pointer shadow-sm"
+                  className="inline-flex items-center gap-2 min-h-[42px] px-5 rounded-lg bg-[#FAD02C] hover:bg-[#EBC11B] text-[#142024] text-xs sm:text-sm font-extrabold cursor-pointer shadow-sm"
                 >
                   <SlidersHorizontal className="w-4 h-4" />
                   <span>Options & Actions</span>
@@ -492,7 +584,7 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
                 </button>
 
                 {actionsMenuOpen && (
-                  <div className="absolute left-0 sm:left-1/2 sm:-translate-x-1/2 mt-1.5 w-60 rounded-xl bg-white border border-[#CBD5E1] shadow-xl py-1.5 z-30 text-xs">
+                  <div className="absolute left-0 sm:left-1/2 sm:-translate-x-1/2 mt-1.5 w-60 rounded-xl bg-white border border-[#E5DEC3] shadow-xl py-1.5 z-30 text-xs">
                     <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
                       {isSw ? 'Mwonekano wa Alama' : 'Cell Format'}
                     </div>
@@ -510,19 +602,19 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
                           setCellMode(m.id);
                           setActionsMenuOpen(false);
                         }}
-                        className={`w-full text-left px-3 py-2 hover:bg-[#F8FAFC] cursor-pointer ${
-                          cellMode === m.id ? 'font-bold text-[#4F46E5]' : 'text-[#1E293B]'
+                        className={`w-full text-left px-3 py-2 hover:bg-[#FAF6E8] cursor-pointer ${
+                          cellMode === m.id ? 'font-bold text-[#6C5CE7]' : 'text-[#1E293B]'
                         }`}
                       >
                         {m.label}
                       </button>
                     ))}
-                    <div className="my-1 border-t border-[#E2E8F0]" />
+                    <div className="my-1 border-t border-[#E5DEC3]" />
                     {isAdmin && (
                       <button
                         type="button"
                         onClick={handleToggleStatus}
-                        className="w-full text-left px-3 py-2 hover:bg-[#F8FAFC] flex items-center gap-2 text-[#0F4C5C] font-semibold cursor-pointer"
+                        className="w-full text-left px-3 py-2 hover:bg-[#FAF6E8] flex items-center gap-2 text-[#43339B] font-semibold cursor-pointer"
                       >
                         {matchedExams.some((e) => e.status === 'PUBLISHED') ? (
                           <>
@@ -543,7 +635,7 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
                         setActionsMenuOpen(false);
                         onNavigate('exams');
                       }}
-                      className="w-full text-left px-3 py-2 hover:bg-[#F8FAFC] flex items-center gap-2 text-[#334155] cursor-pointer"
+                      className="w-full text-left px-3 py-2 hover:bg-[#FAF6E8] flex items-center gap-2 text-[#334155] cursor-pointer"
                     >
                       <Pencil className="w-3.5 h-3.5" />
                       <span>{isSw ? 'Hariri Alama (Enter Results)' : 'Enter / Edit Results'}</span>
@@ -554,7 +646,7 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
                         setActionsMenuOpen(false);
                         onNavigate('report-cards');
                       }}
-                      className="w-full text-left px-3 py-2 hover:bg-[#F8FAFC] flex items-center gap-2 text-[#334155] cursor-pointer"
+                      className="w-full text-left px-3 py-2 hover:bg-[#FAF6E8] flex items-center gap-2 text-[#334155] cursor-pointer"
                     >
                       <FileText className="w-3.5 h-3.5" />
                       <span>{pt.viewReportCard}</span>
@@ -566,10 +658,10 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
                           setActionsMenuOpen(false);
                           onNavigate('certificates');
                         }}
-                        className="w-full text-left px-3 py-2 hover:bg-[#F8FAFC] flex items-center gap-2 text-[#B45309] font-semibold cursor-pointer"
+                        className="w-full text-left px-3 py-2 hover:bg-[#FAF6E8] flex items-center gap-2 text-[#B45309] font-semibold cursor-pointer"
                       >
                         <Trophy className="w-3.5 h-3.5" />
-                        <span>{isSw ? 'Certificate Awards' : 'Certificate Awards'}</span>
+                        <span>Certificate Awards</span>
                       </button>
                     )}
                   </div>
@@ -579,7 +671,7 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
               <button
                 type="button"
                 onClick={handlePrint}
-                className="inline-flex items-center gap-2 min-h-[40px] px-4 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs sm:text-sm font-bold cursor-pointer shadow-sm"
+                className="inline-flex items-center gap-2 min-h-[42px] px-5 rounded-lg bg-[#2E73E8] hover:bg-[#235EC4] text-white text-xs sm:text-sm font-bold cursor-pointer shadow-sm"
               >
                 <Printer className="w-4 h-4" />
                 <span>Print</span>
@@ -588,7 +680,7 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
               <button
                 type="button"
                 onClick={handlePrint}
-                className="inline-flex items-center gap-2 min-h-[40px] px-4 rounded-lg bg-[#5B21B6] hover:bg-[#4C1D95] text-white text-xs sm:text-sm font-bold cursor-pointer shadow-sm"
+                className="inline-flex items-center gap-2 min-h-[42px] px-5 rounded-lg bg-[#4B1D9A] hover:bg-[#3D1680] text-white text-xs sm:text-sm font-bold cursor-pointer shadow-sm"
               >
                 <Download className="w-4 h-4" />
                 <span>Download PDF</span>
@@ -597,7 +689,7 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
               <button
                 type="button"
                 onClick={handleExportExcel}
-                className="inline-flex items-center gap-2 min-h-[40px] px-4 rounded-lg bg-[#15803D] hover:bg-[#166534] text-white text-xs sm:text-sm font-bold cursor-pointer shadow-sm"
+                className="inline-flex items-center gap-2 min-h-[42px] px-5 rounded-lg bg-[#1B873F] hover:bg-[#156E33] text-white text-xs sm:text-sm font-bold cursor-pointer shadow-sm"
               >
                 <FileSpreadsheet className="w-4 h-4" />
                 <span>Export Excel (XLSX)</span>
@@ -607,19 +699,19 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
             {/* Search by name + quick filters */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
               <div className="relative flex-1">
-                <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={isSw ? 'Search by name...' : 'Search by name...'}
-                  className="w-full min-h-[40px] pl-9 pr-3 rounded-lg border border-[#C7D4D8] bg-white text-sm"
+                  placeholder="Search by name..."
+                  className="w-full min-h-[42px] pl-10 pr-3 rounded-lg border border-[#E5DEC3] bg-white text-sm text-[#1E293B] placeholder:text-[#7A7460] shadow-xs"
                 />
               </div>
               <select
                 value={genderFilter}
                 onChange={(e) => setGenderFilter(e.target.value as 'ALL' | 'M' | 'F')}
-                className="min-h-[40px] px-3 rounded-lg border border-[#C7D4D8] bg-white text-xs font-semibold"
+                className="min-h-[42px] px-3 rounded-lg border border-[#E5DEC3] bg-[#FAF6E8] text-xs font-semibold text-[#5C5642]"
               >
                 <option value="ALL">{isSw ? 'Jinsia: Zote' : 'Sex: All'}</option>
                 <option value="M">MALE (M)</option>
@@ -628,7 +720,7 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
               <select
                 value={divisionFilter}
                 onChange={(e) => setDivisionFilter(e.target.value)}
-                className="min-h-[40px] px-3 rounded-lg border border-[#C7D4D8] bg-white text-xs font-semibold"
+                className="min-h-[42px] px-3 rounded-lg border border-[#E5DEC3] bg-[#FAF6E8] text-xs font-semibold text-[#5C5642]"
               >
                 <option value="ALL">{isSw ? 'Divisheni: Zote' : 'Division: All'}</option>
                 {analysis.divisionKeys.map((dk) => (
@@ -644,16 +736,16 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
 
       {/* Empty State */}
       {!primaryExam || !analysis || analysis.candidates.length === 0 ? (
-        <div className="bg-white border border-[#C7D4D8] rounded-2xl py-16 px-6 text-center">
-          <div className="w-12 h-12 rounded-xl bg-[#E7EFF1] text-[#0F4C5C] flex items-center justify-center mx-auto mb-3">
+        <div className="bg-white border-2 border-dashed border-[#E2D9B8] rounded-2xl py-16 px-6 text-center shadow-xs">
+          <div className="w-12 h-12 rounded-xl bg-[#EFEAFE] text-[#6C5CE7] flex items-center justify-center mx-auto mb-3">
             <Award className="w-6 h-6" />
           </div>
-          <h3 className="text-base font-semibold text-[#142024]">{pt.noResultsTitle}</h3>
-          <p className="text-sm text-[#526369] mt-1">{pt.noResultsDesc}</p>
+          <h3 className="text-base font-bold text-[#43339B]">{pt.noResultsTitle}</h3>
+          <p className="text-sm text-[#5C5642] mt-1">{pt.noResultsDesc}</p>
           <button
             type="button"
             onClick={() => onNavigate('exams')}
-            className="mt-5 inline-flex items-center gap-2 min-h-[40px] px-4 rounded-lg bg-[#0F4C5C] text-white text-sm font-semibold hover:bg-[#0B3A46] cursor-pointer"
+            className="mt-5 inline-flex items-center gap-2 min-h-[40px] px-5 rounded-lg bg-[#6C5CE7] text-white text-sm font-bold hover:bg-[#5A4AD1] cursor-pointer shadow-sm"
           >
             <span>{pt.goToExams}</span>
             <ArrowRight className="w-4 h-4" />
@@ -662,7 +754,7 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
       ) : (
         <>
           {/* Secondary Navigation Tabs */}
-          <div className="no-print inline-flex items-center p-1 rounded-xl bg-[#E2E8F0] flex-wrap gap-0.5 w-fit">
+          <div className="no-print inline-flex items-center p-1 rounded-xl bg-[#EAE2C4] flex-wrap gap-1 w-fit">
             {(
               [
                 { id: 'overview', sw: 'Division Summary & Results', en: 'Summary & Broadsheet' },
@@ -679,10 +771,10 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`min-h-[36px] px-3.5 rounded-lg text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap ${
+                className={`min-h-[36px] px-3.5 rounded-lg text-xs sm:text-sm font-bold cursor-pointer whitespace-nowrap transition-colors ${
                   activeTab === tab.id
-                    ? 'bg-white text-[#0B2545] shadow-sm'
-                    : 'text-[#475569] hover:text-[#0B2545]'
+                    ? 'bg-[#6C5CE7] text-white shadow-sm'
+                    : 'text-[#4A4637] hover:text-[#43339B]'
                 }`}
               >
                 {isSw ? tab.sw : tab.en}
@@ -724,23 +816,23 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
             {activeTab === 'overview' && (
               <div className="space-y-5">
                 {/* 1. DIVISION PERFORMANCE SUMMARY CARD (Exact Screenshot 6!) */}
-                <section className="bg-white border border-[#CBD5E1] rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
-                  <h3 className="text-sm font-extrabold uppercase tracking-wider text-[#0B2545]">
+                <section className="bg-white border border-[#E5DEC3] rounded-xl p-4 sm:p-5 shadow-sm space-y-4">
+                  <h3 className="text-sm font-extrabold uppercase tracking-wider text-[#111827]">
                     DIVISION PERFORMANCE SUMMARY
                   </h3>
 
                   <div className="overflow-x-auto">
-                    <table className="print-table w-full text-center border-collapse border border-[#94A3B8] text-xs sm:text-sm">
+                    <table className="print-table w-full text-center border-collapse border-2 border-[#1E293B] text-xs sm:text-sm">
                       <thead>
-                        <tr className="bg-[#BAE6FD] text-[#0B2545] font-extrabold">
-                          <th className="py-2.5 px-3 border border-[#94A3B8] text-left">GENDER</th>
+                        <tr className="bg-[#B8E6FA] text-[#465866] font-extrabold">
+                          <th className="py-2.5 px-3 border border-[#1E293B] text-left">GENDER</th>
                           {analysis.divisionKeys.map((dk) => (
-                            <th key={dk} className="py-2.5 px-2.5 border border-[#94A3B8]">
+                            <th key={dk} className="py-2.5 px-2.5 border border-[#1E293B]">
                               {dk.replace('Div ', '')}
                             </th>
                           ))}
-                          <th className="py-2.5 px-2.5 border border-[#94A3B8]">INC</th>
-                          <th className="py-2.5 px-2.5 border border-[#94A3B8]">ABS</th>
+                          <th className="py-2.5 px-2.5 border border-[#1E293B]">INC</th>
+                          <th className="py-2.5 px-2.5 border border-[#1E293B]">ABS</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -748,26 +840,38 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
                           <tr
                             key={row.key}
                             className={
-                              row.key === 'T'
-                                ? 'bg-[#E0F2FE] font-extrabold text-[#0B2545]'
-                                : 'bg-white font-semibold text-[#1E293B]'
+                              row.key === 'F'
+                                ? 'bg-[#E3F5FC] font-semibold text-[#111827]'
+                                : row.key === 'T'
+                                  ? 'bg-white font-extrabold text-[#111827]'
+                                  : 'bg-white font-semibold text-[#111827]'
                             }
                           >
-                            <td className="py-2.5 px-3 border border-[#94A3B8] text-left font-extrabold">
+                            <td className="py-2.5 px-3 border border-[#1E293B] text-left font-extrabold">
                               {row.key === 'M' ? 'MALE' : row.key === 'F' ? 'FEMALE' : 'TOTAL'}
                             </td>
                             {analysis.divisionKeys.map((dk) => (
                               <td
                                 key={dk}
-                                className="py-2.5 px-2.5 border border-[#94A3B8] font-mono tabular-nums"
+                                className={`py-2.5 px-2.5 border border-[#1E293B] font-mono tabular-nums ${
+                                  row.key === 'T' ? 'font-extrabold' : ''
+                                }`}
                               >
                                 {row.buckets[dk] || 0}
                               </td>
                             ))}
-                            <td className="py-2.5 px-2.5 border border-[#94A3B8] font-mono tabular-nums">
+                            <td
+                              className={`py-2.5 px-2.5 border border-[#1E293B] font-mono tabular-nums ${
+                                row.key === 'T' ? 'font-extrabold' : ''
+                              }`}
+                            >
                               {row.inc}
                             </td>
-                            <td className="py-2.5 px-2.5 border border-[#94A3B8] font-mono tabular-nums">
+                            <td
+                              className={`py-2.5 px-2.5 border border-[#1E293B] font-mono tabular-nums ${
+                                row.key === 'T' ? 'font-extrabold' : ''
+                              }`}
+                            >
                               {row.abs}
                             </td>
                           </tr>
@@ -777,27 +881,27 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
                   </div>
 
                   {/* Exact MRS 3-stat Class Average / GPA / Grade bar */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-[#E2E8F0] text-xs sm:text-sm">
-                    <div className="flex items-center justify-between sm:justify-start gap-3 px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
-                      <span className="font-bold uppercase tracking-wider text-[#475569]">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-[#E5E7EB] text-xs sm:text-sm">
+                    <div className="flex items-center justify-between sm:justify-start gap-2.5 px-3.5 py-2.5 rounded-lg bg-white border border-[#E5DEC3]">
+                      <span className="font-bold uppercase tracking-wide text-[#465866]">
                         CLASS AVERAGE:
                       </span>
-                      <span className="font-mono font-extrabold text-base text-[#0B2545] tabular-nums">
+                      <span className="font-mono font-extrabold text-base text-[#2B43A8] tabular-nums">
                         {analysis.classAverage.toFixed(2)}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between sm:justify-start gap-3 px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
-                      <span className="font-bold uppercase tracking-wider text-[#475569]">
+                    <div className="flex items-center justify-between sm:justify-start gap-2.5 px-3.5 py-2.5 rounded-lg bg-white border border-[#E5DEC3]">
+                      <span className="font-bold uppercase tracking-wide text-[#465866]">
                         CLASS GPA:
                       </span>
-                      <span className="font-mono font-extrabold text-base text-[#4F46E5] tabular-nums">
+                      <span className="font-mono font-extrabold text-base text-[#2B43A8] tabular-nums">
                         {analysis.classGpa.toFixed(4)}
                       </span>
                     </div>
                     <div
-                      className={`flex items-center justify-between sm:justify-start gap-3 px-3.5 py-2.5 rounded-xl border border-[#CBD5E1] ${analysis.classGpaMeta.toneClass}`}
+                      className={`flex items-center justify-between sm:justify-start gap-2.5 px-3.5 py-2.5 rounded-lg border border-[#E5DEC3] ${analysis.classGpaMeta.toneClass}`}
                     >
-                      <span className="font-bold uppercase tracking-wider opacity-85">
+                      <span className="font-bold uppercase tracking-wide opacity-85">
                         CLASS GRADE/DIV:
                       </span>
                       <span className="font-mono font-extrabold text-base">
@@ -808,43 +912,43 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
                 </section>
 
                 {/* 2. RESULTS FOR ALL STREAMS BROADSHEET (Exact Screenshot 5!) */}
-                <section className="bg-white border-2 border-[#0B2545]/85 rounded-xl overflow-hidden shadow-sm">
-                  <div className="px-4 py-2.5 bg-[#E2E8F0] border-b border-[#94A3B8] flex items-center justify-between gap-2">
-                    <h3 className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#0B2545]">
+                <section className="bg-white border border-[#E5DEC3] rounded-xl p-3 sm:p-4 shadow-sm space-y-2.5">
+                  <div className="px-4 py-2.5 bg-[#E5E7EB] border-2 border-[#1E293B] flex items-center justify-between gap-2">
+                    <h3 className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#111827]">
                       {streamBannerLabel}
                     </h3>
-                    <span className="text-[11px] font-mono font-bold text-[#334155]">
+                    <span className="text-[11px] font-mono font-bold text-[#374151]">
                       {filteredCandidates.length} {isSw ? 'wanafunzi' : 'candidates'}
                     </span>
                   </div>
 
-                  <div className="overflow-x-auto">
+                  <div className="overflow-x-auto border border-[#CDEAF7]">
                     <table className="print-table w-full text-left border-collapse text-[11px] sm:text-xs">
                       <thead>
-                        <tr className="bg-[#BAE6FD] text-[#0B2545] font-extrabold border-b border-[#94A3B8]">
-                          <th className="py-2.5 px-2 text-center border-r border-[#94A3B8] w-10">
+                        <tr className="bg-[#B8E6FA] text-[#465866] font-extrabold border-b border-[#9DD5EE]">
+                          <th className="py-2.5 px-2 text-center border-r border-[#9DD5EE] w-10">
                             POS
                           </th>
-                          <th className="py-2.5 px-2.5 sticky left-0 bg-[#BAE6FD] z-10 border-r border-[#94A3B8] min-w-[165px]">
+                          <th className="py-2.5 px-2.5 sticky left-0 bg-[#B8E6FA] z-10 border-r border-[#9DD5EE] min-w-[165px]">
                             CANDIDATE NAME
                           </th>
-                          <th className="py-2.5 px-2 text-center border-r border-[#94A3B8]">
+                          <th className="py-2.5 px-2 text-center border-r border-[#9DD5EE]">
                             SEX
                           </th>
                           {analysis.subjectCodes.map((code) => (
                             <th
                               key={code}
                               title={analysis.subjectNameMap[code] || code}
-                              className="py-2.5 px-2 text-center border-r border-[#94A3B8] font-mono whitespace-nowrap"
+                              className="py-2.5 px-2 text-center border-r border-[#9DD5EE] font-mono whitespace-nowrap"
                             >
                               {code}
                             </th>
                           ))}
-                          <th className="py-2.5 px-2 text-right border-r border-[#94A3B8]">TOT</th>
-                          <th className="py-2.5 px-2 text-right border-r border-[#94A3B8]">AVG</th>
-                          <th className="py-2.5 px-2 text-center border-r border-[#94A3B8]">GRD</th>
-                          <th className="py-2.5 px-2 text-center border-r border-[#94A3B8]">PTS</th>
-                          <th className="py-2.5 px-2 text-center border-r border-[#94A3B8]">DIV</th>
+                          <th className="py-2.5 px-2 text-right border-r border-[#9DD5EE]">TOT</th>
+                          <th className="py-2.5 px-2 text-right border-r border-[#9DD5EE]">AVG</th>
+                          <th className="py-2.5 px-2 text-center border-r border-[#9DD5EE]">GRD</th>
+                          <th className="py-2.5 px-2 text-center border-r border-[#9DD5EE]">PTS</th>
+                          <th className="py-2.5 px-2 text-center border-r border-[#9DD5EE]">DIV</th>
                           <th className="py-2.5 px-2 text-center">GPA</th>
                         </tr>
                       </thead>
@@ -852,16 +956,16 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
                         {filteredCandidates.map((c, idx) => (
                           <tr
                             key={c.result.id}
-                            className={`border-b border-[#CBD5E1] ${
-                              idx % 2 === 1 ? 'bg-[#EBF7FC]' : 'bg-white'
-                            } hover:bg-[#DBEAFE]/60`}
+                            className={`border-b border-[#CDEAF7] ${
+                              idx % 2 === 1 ? 'bg-[#E3F5FC]' : 'bg-white'
+                            } hover:bg-[#D2EFFB]`}
                           >
-                            <td className="py-2 px-2 text-center font-mono font-bold tabular-nums border-r border-[#CBD5E1] text-[#0F4C5C]">
+                            <td className="py-2 px-2 text-center font-mono font-bold tabular-nums border-r border-[#CDEAF7] text-[#43339B]">
                               {c.position}
                             </td>
                             <td
-                              className={`py-2 px-2.5 sticky left-0 z-10 font-bold text-[#0B2545] whitespace-nowrap border-r border-[#CBD5E1] ${
-                                idx % 2 === 1 ? 'bg-[#EBF7FC]' : 'bg-white'
+                              className={`py-2 px-2.5 sticky left-0 z-10 font-bold text-[#111827] whitespace-nowrap border-r border-[#CDEAF7] ${
+                                idx % 2 === 1 ? 'bg-[#E3F5FC]' : 'bg-white'
                               }`}
                             >
                               <span>{c.result.studentName}</span>
@@ -871,7 +975,7 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
                                 </span>
                               )}
                             </td>
-                            <td className="py-2 px-2 text-center font-bold border-r border-[#CBD5E1]">
+                            <td className="py-2 px-2 text-center font-bold text-[#111827] border-r border-[#CDEAF7]">
                               {c.result.gender}
                             </td>
                             {analysis.subjectCodes.map((code) => {
@@ -879,7 +983,7 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
                               return (
                                 <td
                                   key={code}
-                                  className="py-2 px-2 text-center font-mono font-semibold tabular-nums whitespace-nowrap border-r border-[#CBD5E1] text-[#0F172A]"
+                                  className="py-2 px-2 text-center font-mono font-semibold tabular-nums whitespace-nowrap border-r border-[#CDEAF7] text-[#1E293B]"
                                 >
                                   {!sg
                                     ? ''
@@ -891,30 +995,30 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
                                 </td>
                               );
                             })}
-                            <td className="py-2 px-2 text-right font-mono font-bold tabular-nums border-r border-[#CBD5E1]">
+                            <td className="py-2 px-2 text-right font-mono font-bold tabular-nums border-r border-[#CDEAF7] text-[#111827]">
                               {formatScore(c.exactTotal)}
                             </td>
-                            <td className="py-2 px-2 text-right font-mono font-bold tabular-nums border-r border-[#CBD5E1]">
+                            <td className="py-2 px-2 text-right font-mono font-bold tabular-nums border-r border-[#CDEAF7] text-[#111827]">
                               {c.result.average.toFixed(2)}
                             </td>
-                            <td className="py-2 px-2 text-center border-r border-[#CBD5E1]">
+                            <td className="py-2 px-2 text-center border-r border-[#CDEAF7]">
                               <span
                                 className={`inline-block min-w-[20px] px-1 rounded font-mono font-bold ${gradeColorClass(c.result.grade)}`}
                               >
                                 {c.result.grade}
                               </span>
                             </td>
-                            <td className="py-2 px-2 text-center font-mono font-bold tabular-nums border-r border-[#CBD5E1]">
+                            <td className="py-2 px-2 text-center font-mono font-bold tabular-nums border-r border-[#CDEAF7] text-[#111827]">
                               {c.result.points}
                             </td>
-                            <td className="py-2 px-2 text-center whitespace-nowrap border-r border-[#CBD5E1]">
+                            <td className="py-2 px-2 text-center whitespace-nowrap border-r border-[#CDEAF7]">
                               <span
                                 className={`inline-block px-1.5 py-0.5 rounded font-bold text-[10.5px] ${divisionColorClass(c.result.division)}`}
                               >
                                 {c.result.division.replace('Div ', '')}
                               </span>
                             </td>
-                            <td className="py-2 px-2 text-center font-mono tabular-nums font-semibold text-[#1E1B4B]">
+                            <td className="py-2 px-2 text-center font-mono tabular-nums font-semibold text-[#43339B]">
                               {c.gpa.toFixed(2)}
                             </td>
                           </tr>
@@ -926,69 +1030,165 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
               </div>
             )}
 
-            {/* TAB 2: SUBJECT ANALYSIS */}
-            {activeTab === 'subjects' && (
-              <section className="bg-white border border-[#CBD5E1] rounded-2xl overflow-hidden shadow-sm">
-                <div className="px-4 py-3 bg-[#BAE6FD] border-b border-[#94A3B8] text-xs font-extrabold uppercase tracking-wider text-[#0B2545]">
-                  {isSw ? 'UCHAMBUZI WA MASOMO (SUBJECT PERFORMANCE)' : 'SUBJECT PERFORMANCE ANALYSIS'}
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="print-table w-full text-center border-collapse text-xs">
+            {/* TAB 2: SUBJECT ANALYSIS (PRIMARY VIEW FOR SCHOOL RESULTS ANALYSIS) */}
+            {activeTab === 'subjects' && (() => {
+              const sortedSubs = [...analysis.subjectTable].sort((a, b) => a.gpa - b.gpa);
+              const bestSub = sortedSubs[0] || null;
+              const weakestSub = sortedSubs.length > 0 ? sortedSubs[sortedSubs.length - 1] : null;
+              const totalRow = analysis.divisionMatrix.find((r) => r.key === 'T');
+              const totalWithDiv = totalRow
+                ? analysis.divisionKeys.reduce((sum, dk) => sum + (totalRow.buckets[dk] || 0), 0)
+                : 0;
+
+              return (
+                <div className="space-y-5">
+                  {/* Analysis KPI Summary Strip */}
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div className="bg-white border border-[#E5DEC3] rounded-xl p-3.5 shadow-sm">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-[#465866]">
+                        {isSw ? 'Watahiniwa' : 'Candidates'}
+                      </div>
+                      <div className="mt-1 text-2xl font-mono font-extrabold text-[#111827] tabular-nums">
+                        {analysis.candidates.length}
+                      </div>
+                      <div className="text-[11px] text-[#5C5642] mt-0.5">
+                        INC: {analysis.totalInc} · ABS: {analysis.totalAbs}
+                      </div>
+                    </div>
+                    <div className="bg-white border border-[#E5DEC3] rounded-xl p-3.5 shadow-sm">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-[#465866]">
+                        Class Average
+                      </div>
+                      <div className="mt-1 text-2xl font-mono font-extrabold text-[#2B43A8] tabular-nums">
+                        {analysis.classAverage.toFixed(2)}
+                      </div>
+                      <div className="text-[11px] text-[#5C5642] mt-0.5">
+                        {isSw ? 'Daraja:' : 'Grade:'} <strong>{analysis.classGpaMeta.grade}</strong>
+                      </div>
+                    </div>
+                    <div className="bg-white border border-[#E5DEC3] rounded-xl p-3.5 shadow-sm">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-[#465866]">
+                        Class GPA
+                      </div>
+                      <div className="mt-1 text-2xl font-mono font-extrabold text-[#6C5CE7] tabular-nums">
+                        {analysis.classGpa.toFixed(4)}
+                      </div>
+                      <div className="text-[11px] text-[#1B873F] font-semibold mt-0.5">
+                        {isSw ? 'Ufaulu:' : 'Pass Rate:'} {analysis.passRate.toFixed(1)}%
+                      </div>
+                    </div>
+                    <div className="bg-white border border-[#E5DEC3] rounded-xl p-3.5 shadow-sm">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-[#465866]">
+                        {isSw ? 'Somo Bora / Chini' : 'Top / Lowest Subject'}
+                      </div>
+                      <div className="mt-1 text-xs font-bold text-[#1B873F] truncate">
+                        {bestSub ? `▲ ${bestSub.name} (${bestSub.gpa.toFixed(2)})` : '—'}
+                      </div>
+                      <div className="text-xs font-bold text-[#B91C1C] truncate mt-1">
+                        {weakestSub ? `▼ ${weakestSub.name} (${weakestSub.gpa.toFixed(2)})` : '—'}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Division Distribution Bar Breakdown */}
+                  {totalRow && totalWithDiv > 0 && (
+                    <section className="bg-white border border-[#E5DEC3] rounded-xl p-4 shadow-sm space-y-3">
+                      <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#111827]">
+                        {isSw ? 'MGAWANYO WA DIVISHENI' : 'DIVISION DISTRIBUTION'}
+                      </h3>
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                        {analysis.divisionKeys.map((dk) => {
+                          const count = totalRow.buckets[dk] || 0;
+                          const pct = totalWithDiv > 0 ? Math.round((count / totalWithDiv) * 100) : 0;
+                          return (
+                            <div
+                              key={dk}
+                              className="rounded-lg border border-[#CDEAF7] bg-[#E3F5FC]/60 p-2.5 space-y-1.5"
+                            >
+                              <div className="flex items-center justify-between text-xs font-extrabold text-[#111827]">
+                                <span>{dk}</span>
+                                <span className="font-mono text-[#43339B]">{count}</span>
+                              </div>
+                              <div className="h-2 rounded-full bg-white overflow-hidden">
+                                <div
+                                  className="h-full rounded-full bg-[#6C5CE7]"
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
+                              <div className="text-[11px] font-mono text-[#465866] text-right">
+                                {pct}%
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  )}
+
+                  <section className="bg-white border border-[#E5DEC3] rounded-xl overflow-hidden shadow-sm">
+                    <div className="px-4 py-2.5 bg-[#E5E7EB] border-b-2 border-[#1E293B] text-xs font-extrabold uppercase tracking-wider text-[#111827]">
+                      {isSw ? 'UCHAMBUZI WA MASOMO (SUBJECT PERFORMANCE)' : 'SUBJECT PERFORMANCE ANALYSIS'}
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="print-table w-full text-center border-collapse text-xs">
                     <thead>
-                      <tr className="bg-[#0B2545] text-white font-semibold">
-                        <th className="py-2.5 px-2">POS</th>
-                        <th className="py-2.5 px-2 text-left">CODE</th>
-                        <th className="py-2.5 px-3 text-left whitespace-nowrap">SUBJECT</th>
-                        <th className="py-2.5 px-2">REG</th>
-                        <th className="py-2.5 px-2">SAT</th>
-                        <th className="py-2.5 px-2">ABS</th>
+                      <tr className="bg-[#B8E6FA] text-[#465866] font-extrabold border-b border-[#9DD5EE]">
+                        <th className="py-2.5 px-2 border-r border-[#9DD5EE]">POS</th>
+                        <th className="py-2.5 px-2 text-left border-r border-[#9DD5EE]">CODE</th>
+                        <th className="py-2.5 px-3 text-left whitespace-nowrap border-r border-[#9DD5EE]">SUBJECT</th>
+                        <th className="py-2.5 px-2 border-r border-[#9DD5EE]">REG</th>
+                        <th className="py-2.5 px-2 border-r border-[#9DD5EE]">SAT</th>
+                        <th className="py-2.5 px-2 border-r border-[#9DD5EE]">ABS</th>
                         {analysis.gradeKeys.map((gk) => (
-                          <th key={gk} className="py-2.5 px-1.5 font-mono">
+                          <th key={gk} className="py-2.5 px-1.5 font-mono border-r border-[#9DD5EE]">
                             {gk}
                           </th>
                         ))}
-                        <th className="py-2.5 px-2">PASS</th>
-                        <th className="py-2.5 px-2">FAIL</th>
-                        <th className="py-2.5 px-2">%PASS</th>
-                        <th className="py-2.5 px-2">AVG</th>
-                        <th className="py-2.5 px-2">GPA</th>
-                        <th className="py-2.5 px-2">GRD</th>
+                        <th className="py-2.5 px-2 border-r border-[#9DD5EE]">PASS</th>
+                        <th className="py-2.5 px-2 border-r border-[#9DD5EE]">FAIL</th>
+                        <th className="py-2.5 px-2 border-r border-[#9DD5EE]">%PASS</th>
+                        <th className="py-2.5 px-2 border-r border-[#9DD5EE]">AVG</th>
+                        <th className="py-2.5 px-2 border-r border-[#9DD5EE]">GPA</th>
+                        <th className="py-2.5 px-2 border-r border-[#9DD5EE]">GRD</th>
                         <th className="py-2.5 px-3 text-left whitespace-nowrap">TEACHER</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E2E8F0]">
+                    <tbody>
                       {analysis.subjectTable.map((sub, idx) => (
-                        <tr key={sub.code} className={idx % 2 === 1 ? 'bg-[#EBF7FC]/60' : 'bg-white'}>
-                          <td className="py-2 px-2 font-mono font-bold text-[#0F4C5C]">{sub.position}</td>
-                          <td className="py-2 px-2 text-left font-mono font-semibold text-[#475569]">
+                        <tr
+                          key={sub.code}
+                          className={`border-b border-[#CDEAF7] ${idx % 2 === 1 ? 'bg-[#E3F5FC]' : 'bg-white'}`}
+                        >
+                          <td className="py-2 px-2 font-mono font-bold text-[#43339B] border-r border-[#CDEAF7]">{sub.position}</td>
+                          <td className="py-2 px-2 text-left font-mono font-semibold text-[#465866] border-r border-[#CDEAF7]">
                             {sub.code}
                           </td>
-                          <td className="py-2 px-3 text-left font-bold text-[#0B2545] whitespace-nowrap">
+                          <td className="py-2 px-3 text-left font-bold text-[#111827] whitespace-nowrap border-r border-[#CDEAF7]">
                             {sub.name}
                           </td>
-                          <td className="py-2 px-2 font-mono tabular-nums">{sub.registered}</td>
-                          <td className="py-2 px-2 font-mono tabular-nums font-semibold">{sub.sat}</td>
-                          <td className="py-2 px-2 font-mono tabular-nums text-[#B45309]">{sub.abs}</td>
+                          <td className="py-2 px-2 font-mono tabular-nums border-r border-[#CDEAF7]">{sub.registered}</td>
+                          <td className="py-2 px-2 font-mono tabular-nums font-semibold border-r border-[#CDEAF7]">{sub.sat}</td>
+                          <td className="py-2 px-2 font-mono tabular-nums text-[#B45309] border-r border-[#CDEAF7]">{sub.abs}</td>
                           {analysis.gradeKeys.map((gk) => (
-                            <td key={gk} className="py-2 px-1.5 font-mono tabular-nums">
+                            <td key={gk} className="py-2 px-1.5 font-mono tabular-nums border-r border-[#CDEAF7]">
                               {sub.gradeCounts[gk] || 0}
                             </td>
                           ))}
-                          <td className="py-2 px-2 font-mono font-semibold text-[#15803D]">{sub.passCount}</td>
-                          <td className="py-2 px-2 font-mono font-semibold text-[#B91C1C]">{sub.failCount}</td>
-                          <td className="py-2 px-2 font-mono font-bold">{sub.passRate.toFixed(1)}%</td>
-                          <td className="py-2 px-2 font-mono">{sub.average.toFixed(2)}</td>
-                          <td className="py-2 px-2 font-mono font-bold text-[#4F46E5]">
+                          <td className="py-2 px-2 font-mono font-semibold text-[#1B873F] border-r border-[#CDEAF7]">{sub.passCount}</td>
+                          <td className="py-2 px-2 font-mono font-semibold text-[#B91C1C] border-r border-[#CDEAF7]">{sub.failCount}</td>
+                          <td className="py-2 px-2 font-mono font-bold border-r border-[#CDEAF7]">{sub.passRate.toFixed(1)}%</td>
+                          <td className="py-2 px-2 font-mono border-r border-[#CDEAF7]">{sub.average.toFixed(2)}</td>
+                          <td className="py-2 px-2 font-mono font-bold text-[#6C5CE7] border-r border-[#CDEAF7]">
                             {sub.gpa.toFixed(4)}
                           </td>
-                          <td className="py-2 px-2">
+                          <td className="py-2 px-2 border-r border-[#CDEAF7]">
                             <span
                               className={`inline-block min-w-[22px] px-1.5 py-0.5 rounded font-mono font-bold ${gradeColorClass(sub.grade)}`}
                             >
                               {sub.grade}
                             </span>
                           </td>
-                          <td className="py-2 px-3 text-left text-[#526369] whitespace-nowrap">
+                          <td className="py-2 px-3 text-left text-[#465866] whitespace-nowrap">
                             {sub.teacherName}
                           </td>
                         </tr>
@@ -997,37 +1197,45 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
                   </table>
                 </div>
               </section>
-            )}
+                </div>
+              );
+            })()}
 
             {/* TAB 3: CLASSIC NECTA FORMAT */}
             {activeTab === 'necta' && (
-              <section className="bg-white border border-[#CBD5E1] rounded-2xl overflow-hidden shadow-sm">
+              <section className="bg-white border border-[#E5DEC3] rounded-xl overflow-hidden shadow-sm">
+                <div className="px-4 py-2.5 bg-[#E5E7EB] border-b-2 border-[#1E293B] text-xs font-extrabold uppercase tracking-wider text-[#111827]">
+                  {isSw ? 'MUUNDO WA NECTA' : 'NECTA FORMAT'}
+                </div>
                 <div className="overflow-x-auto">
                   <table className="print-table w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-[#0B2545] text-white font-bold uppercase">
-                        <th className="py-2.5 px-3 whitespace-nowrap">CNO</th>
-                        <th className="py-2.5 px-3 whitespace-nowrap">CANDIDATE NAME</th>
-                        <th className="py-2.5 px-2 text-center">SEX</th>
-                        <th className="py-2.5 px-2 text-center">AGGT</th>
-                        <th className="py-2.5 px-2 text-center">DIV</th>
+                      <tr className="bg-[#B8E6FA] text-[#465866] font-extrabold uppercase border-b border-[#9DD5EE]">
+                        <th className="py-2.5 px-3 whitespace-nowrap border-r border-[#9DD5EE]">CNO</th>
+                        <th className="py-2.5 px-3 whitespace-nowrap border-r border-[#9DD5EE]">CANDIDATE NAME</th>
+                        <th className="py-2.5 px-2 text-center border-r border-[#9DD5EE]">SEX</th>
+                        <th className="py-2.5 px-2 text-center border-r border-[#9DD5EE]">AGGT</th>
+                        <th className="py-2.5 px-2 text-center border-r border-[#9DD5EE]">DIV</th>
                         <th className="py-2.5 px-3">DETAILED SUBJECTS</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E2E8F0]">
+                    <tbody>
                       {filteredCandidates.map((c, idx) => (
-                        <tr key={c.result.id} className={idx % 2 === 1 ? 'bg-[#EBF7FC]/60' : 'bg-white'}>
-                          <td className="py-2 px-3 font-mono font-semibold text-[#0B2545] whitespace-nowrap">
+                        <tr
+                          key={c.result.id}
+                          className={`border-b border-[#CDEAF7] ${idx % 2 === 1 ? 'bg-[#E3F5FC]' : 'bg-white'}`}
+                        >
+                          <td className="py-2 px-3 font-mono font-semibold text-[#43339B] whitespace-nowrap border-r border-[#CDEAF7]">
                             {c.result.admissionNo}
                           </td>
-                          <td className="py-2 px-3 font-semibold text-[#142024] whitespace-nowrap">
+                          <td className="py-2 px-3 font-bold text-[#111827] whitespace-nowrap border-r border-[#CDEAF7]">
                             {c.result.studentName}
                           </td>
-                          <td className="py-2 px-2 text-center font-semibold">{c.result.gender}</td>
-                          <td className="py-2 px-2 text-center font-mono font-bold tabular-nums">
+                          <td className="py-2 px-2 text-center font-bold border-r border-[#CDEAF7]">{c.result.gender}</td>
+                          <td className="py-2 px-2 text-center font-mono font-bold tabular-nums border-r border-[#CDEAF7]">
                             {c.isIncomplete ? '—' : c.result.points}
                           </td>
-                          <td className="py-2 px-2 text-center whitespace-nowrap">
+                          <td className="py-2 px-2 text-center whitespace-nowrap border-r border-[#CDEAF7]">
                             <span
                               className={`inline-block px-2 py-0.5 rounded font-bold ${
                                 c.isIncomplete
@@ -1149,17 +1357,17 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
             )}
 
             {/* Official Criteria Footer & Signatures */}
-            <footer className="bg-white border border-[#CBD5E1] rounded-xl p-4 space-y-3 text-[10.5px] text-[#475569]">
+            <footer className="bg-white border border-[#E5DEC3] rounded-xl p-4 space-y-3 text-[10.5px] text-[#4A4637]">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
                 <div className="lg:col-span-4 space-y-1">
-                  <div className="font-bold text-[#0B2545] uppercase text-[10px]">
+                  <div className="font-bold text-[#43339B] uppercase text-[10px]">
                     {isSw ? 'Vigezo vya Madaraja:' : 'Grade Boundaries:'}
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {gradeBands.map((gb) => (
                       <span
                         key={gb.grade}
-                        className="px-1.5 py-0.5 rounded border border-[#CBD5E1] bg-[#F8FAFC] font-mono"
+                        className="px-1.5 py-0.5 rounded border border-[#E5DEC3] bg-[#FAF6E8] font-mono"
                       >
                         <strong>{gb.grade}</strong>:{gb.min}–{gb.max}
                       </span>
@@ -1167,14 +1375,14 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
                   </div>
                 </div>
                 <div className="lg:col-span-4 space-y-1">
-                  <div className="font-bold text-[#0B2545] uppercase text-[10px]">
+                  <div className="font-bold text-[#43339B] uppercase text-[10px]">
                     {isSw ? 'Vigezo vya Divisheni:' : 'Division Points:'}
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {divisionBands.map((db) => (
                       <span
                         key={db.division}
-                        className="px-1.5 py-0.5 rounded border border-[#CBD5E1] bg-[#F8FAFC] font-mono"
+                        className="px-1.5 py-0.5 rounded border border-[#E5DEC3] bg-[#FAF6E8] font-mono"
                       >
                         <strong>{db.division.replace('Div ', '')}</strong>:{db.range}
                       </span>
@@ -1183,14 +1391,14 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ onNavigate }) => {
                 </div>
                 <div className="lg:col-span-4 grid grid-cols-2 gap-4 text-center">
                   <div>
-                    <div className="border-b border-[#0B2545] h-6 mb-1" />
-                    <div className="font-bold text-[#0B2545]">
+                    <div className="border-b border-[#43339B] h-6 mb-1" />
+                    <div className="font-bold text-[#43339B]">
                       {isSw ? 'Mwalimu wa Taaluma' : 'Academic Master'}
                     </div>
                   </div>
                   <div>
-                    <div className="border-b border-[#0B2545] h-6 mb-1" />
-                    <div className="font-bold text-[#0B2545]">
+                    <div className="border-b border-[#43339B] h-6 mb-1" />
+                    <div className="font-bold text-[#43339B]">
                       {isSw ? 'Mkuu wa Shule' : 'Head of School'}
                     </div>
                   </div>

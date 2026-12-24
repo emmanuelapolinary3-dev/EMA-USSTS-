@@ -28,6 +28,7 @@ const ALL_ROUTES: readonly AppRoute[] = [
   'timetable',
   'exams',
   'results',
+  'results-analysis',
   'report-cards',
   'certificates',
   'exam-timetable',
@@ -54,6 +55,7 @@ export const ROLE_ALLOWED_ROUTES: Record<AccessRole, ReadonlySet<AppRoute>> = {
     'subjects',
     'exams',
     'results',
+    'results-analysis',
   ]),
   PARENT_STUDENT: new Set<AppRoute>([
     'dashboard',

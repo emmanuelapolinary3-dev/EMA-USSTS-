@@ -9,7 +9,6 @@ import {
   Settings,
   CalendarCheck,
   CalendarDays,
-  FileSpreadsheet,
   Award,
   FileText,
   MessageSquare,
@@ -22,6 +21,8 @@ import {
   CalendarRange,
   Trophy,
   CalendarClock,
+  FilePenLine,
+  BarChart3,
 } from 'lucide-react';
 import type { AppRoute } from '../types/models';
 
@@ -157,17 +158,17 @@ export const ROUTE_ICON_MAP: Record<AppRoute, RouteIconSpec> = {
     orbColor: 'bg-[#FDA4AF]/45',
   },
   exams: {
-    icon: FileSpreadsheet,
+    icon: FilePenLine,
     gradient:
-      'bg-gradient-to-br from-[#BFDBFE] via-[#3B82F6] to-[#1E3A8A] shadow-[0_10px_20px_-6px_rgba(37,99,235,0.58),0_4px_8px_-2px_rgba(30,58,138,0.34),inset_0_2px_1.5px_rgba(255,255,255,0.74),inset_0_-3.5px_0_rgba(23,37,84,0.38)]',
+      'bg-gradient-to-br from-[#C4B5FD] via-[#7367EC] to-[#43339B] shadow-[0_10px_20px_-6px_rgba(108,92,231,0.58),0_4px_8px_-2px_rgba(67,51,155,0.34),inset_0_2px_1.5px_rgba(255,255,255,0.78),inset_0_-3.5px_0_rgba(52,38,125,0.4)]',
     hoverRing:
-      'hover:border-[#2563EB]/50 hover:shadow-[0_14px_30px_-10px_rgba(37,99,235,0.38)]',
-    activeColor: 'text-[#1D4ED8]',
+      'hover:border-[#6C5CE7]/55 hover:shadow-[0_14px_30px_-10px_rgba(108,92,231,0.4)]',
+    activeColor: 'text-[#43339B]',
     pageBg:
-      'bg-[radial-gradient(ellipse_at_8%_0%,rgba(96,165,250,0.28)_0%,transparent_50%),radial-gradient(ellipse_at_92%_8%,rgba(59,130,246,0.22)_0%,transparent_48%),radial-gradient(ellipse_at_50%_100%,rgba(99,102,241,0.15)_0%,transparent_55%),linear-gradient(180deg,#EAF2FF_0%,#F2F6FF_50%,#ECF1FA_100%)]',
-    bannerGradient: 'bg-gradient-to-br from-[#3B82F6] via-[#1D4ED8] to-[#1E3A8A]',
-    sidebarActive: 'bg-[#DBEAFE] text-[#1E40AF] shadow-[inset_0_0_0_1px_rgba(30,64,175,0.16)]',
-    orbColor: 'bg-[#93C5FD]/45',
+      'bg-[radial-gradient(ellipse_at_8%_0%,rgba(131,119,238,0.2)_0%,transparent_50%),radial-gradient(ellipse_at_92%_8%,rgba(184,230,250,0.35)_0%,transparent_48%),linear-gradient(180deg,#FDF7DA_0%,#FAF4D4_100%)]',
+    bannerGradient: 'bg-gradient-to-br from-[#7367EC] via-[#8377EE] to-[#9E94F5]',
+    sidebarActive: 'bg-[#EFEAFE] text-[#43339B] shadow-[inset_0_0_0_1px_rgba(108,92,231,0.2)]',
+    orbColor: 'bg-[#C4B5FD]/45',
   },
   results: {
     icon: Award,
@@ -177,10 +178,23 @@ export const ROUTE_ICON_MAP: Record<AppRoute, RouteIconSpec> = {
       'hover:border-[#D97706]/50 hover:shadow-[0_14px_30px_-10px_rgba(217,119,6,0.38)]',
     activeColor: 'text-[#B45309]',
     pageBg:
-      'bg-[radial-gradient(ellipse_at_8%_0%,rgba(251,191,36,0.3)_0%,transparent_50%),radial-gradient(ellipse_at_92%_8%,rgba(245,158,11,0.22)_0%,transparent_48%),radial-gradient(ellipse_at_50%_100%,rgba(251,146,60,0.14)_0%,transparent_55%),linear-gradient(180deg,#FFF8E6_0%,#FFFBF0_50%,#FAF4E6_100%)]',
-    bannerGradient: 'bg-gradient-to-br from-[#F59E0B] via-[#D97706] to-[#92400E]',
+      'bg-[radial-gradient(ellipse_at_8%_0%,rgba(251,191,36,0.22)_0%,transparent_50%),radial-gradient(ellipse_at_92%_8%,rgba(184,230,250,0.35)_0%,transparent_48%),linear-gradient(180deg,#FDF7DA_0%,#FAF4D4_100%)]',
+    bannerGradient: 'bg-gradient-to-br from-[#7367EC] via-[#8377EE] to-[#9E94F5]',
     sidebarActive: 'bg-[#FEF3C7] text-[#92400E] shadow-[inset_0_0_0_1px_rgba(146,64,14,0.16)]',
     orbColor: 'bg-[#FDE68A]/48',
+  },
+  'results-analysis': {
+    icon: BarChart3,
+    gradient:
+      'bg-gradient-to-br from-[#BAE6FD] via-[#2E73E8] to-[#1E3A8A] shadow-[0_10px_20px_-6px_rgba(46,115,232,0.58),0_4px_8px_-2px_rgba(30,58,138,0.34),inset_0_2px_1.5px_rgba(255,255,255,0.78),inset_0_-3.5px_0_rgba(23,37,84,0.4)]',
+    hoverRing:
+      'hover:border-[#2E73E8]/55 hover:shadow-[0_14px_30px_-10px_rgba(46,115,232,0.4)]',
+    activeColor: 'text-[#1D4ED8]',
+    pageBg:
+      'bg-[radial-gradient(ellipse_at_8%_0%,rgba(184,230,250,0.38)_0%,transparent_50%),radial-gradient(ellipse_at_92%_8%,rgba(131,119,238,0.2)_0%,transparent_48%),linear-gradient(180deg,#FDF7DA_0%,#FAF4D4_100%)]',
+    bannerGradient: 'bg-gradient-to-br from-[#7367EC] via-[#8377EE] to-[#9E94F5]',
+    sidebarActive: 'bg-[#E3F5FC] text-[#1D4ED8] shadow-[inset_0_0_0_1px_rgba(46,115,232,0.2)]',
+    orbColor: 'bg-[#B8E6FA]/50',
   },
   'report-cards': {
     icon: FileText,

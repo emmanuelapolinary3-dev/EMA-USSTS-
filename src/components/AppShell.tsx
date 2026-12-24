@@ -34,6 +34,7 @@ const PHASE_B_NAV: NavItem[] = [
   { route: 'timetable', labelKey: 'timetable' },
   { route: 'exams', labelKey: 'exams' },
   { route: 'results', labelKey: 'results' },
+  { route: 'results-analysis', labelKey: 'resultsAnalysis' },
   { route: 'report-cards', labelKey: 'reportCards' },
   { route: 'certificates', labelKey: 'certificates' },
   { route: 'exam-timetable', labelKey: 'examTimetable' },

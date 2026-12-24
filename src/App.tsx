@@ -231,6 +231,7 @@ const AppRouter: React.FC = () => {
     timetable: t.nav.timetable,
     exams: t.nav.exams,
     results: t.nav.results,
+    'results-analysis': t.nav.resultsAnalysis,
     'report-cards': t.nav.reportCards,
     certificates: t.nav.certificates,
     'exam-timetable': t.nav.examTimetable,
@@ -278,7 +279,9 @@ const AppRouter: React.FC = () => {
       case 'exams':
         return <ExamsPage />;
       case 'results':
-        return <ResultsPage onNavigate={navigate} />;
+        return <ResultsPage onNavigate={navigate} mode="results" />;
+      case 'results-analysis':
+        return <ResultsPage onNavigate={navigate} mode="analysis" />;
       case 'report-cards':
         return <ReportCardsPage />;
       case 'certificates':

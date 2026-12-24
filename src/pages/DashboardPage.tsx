@@ -225,6 +225,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
     { route: 'timetable', title: t.nav.timetable },
     { route: 'exams', title: t.nav.exams },
     { route: 'results', title: t.nav.results },
+    { route: 'results-analysis', title: t.nav.resultsAnalysis },
     { route: 'report-cards', title: t.nav.reportCards },
     { route: 'certificates', title: t.nav.certificates },
     { route: 'exam-timetable', title: t.nav.examTimetable },

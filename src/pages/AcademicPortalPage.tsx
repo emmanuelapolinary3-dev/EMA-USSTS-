@@ -116,6 +116,7 @@ export const AcademicPortalPage: React.FC<AcademicPortalPageProps> = ({ onNaviga
           { route: 'timetable', label: pt.openTimetable, count: timetableSlots.length },
           { route: 'exams', label: pt.openExams, count: exams.length },
           { route: 'results', label: pt.openResults },
+          { route: 'results-analysis', label: 'School Results Analysis' },
           { route: 'exam-budget', label: pt.openExamBudget, count: examBudgets.length },
           { route: 'budget-letters', label: pt.openBudgetLetters },
           { route: 'duty-letters', label: pt.openDutyLetters, count: dutyLetters.length },

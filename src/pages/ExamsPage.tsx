@@ -724,119 +724,148 @@ export const ExamsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5">
-      {/* Header Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-extrabold text-[#1E1B4B] tracking-tight">
-            {isSw ? 'RESULT ENTRY PANEL — Dhibiti Alama' : 'RESULT ENTRY PANEL'}
-          </h2>
-          <p className="text-xs sm:text-sm text-[#526369]">
+    <div className="space-y-5 bg-[#FDF7DA] -mx-3 sm:-mx-5 lg:-mx-6 px-3 sm:px-5 lg:px-6 py-4 sm:py-5 rounded-2xl min-h-[calc(100vh-110px)]">
+      {/* Curved MRS Purple Header Banner */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#7367EC] via-[#8377EE] to-[#9E94F5] px-5 pt-5 pb-9 text-center text-white shadow-md">
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="text-left sm:text-center flex-1">
+            <div className="text-sm sm:text-lg font-extrabold tracking-wide uppercase">
+              {profile?.schoolName || (isSw ? 'SHULE YETU' : 'OUR SCHOOL')}
+            </div>
+            <div className="text-[11px] font-bold tracking-[0.18em] uppercase text-white/90 mt-0.5">
+              {selectedExam ? t.levels[selectedExam.schoolLevel] : t.levels[profile?.schoolLevel || 'O_LEVEL']}
+            </div>
+            <div className="text-xs text-white/85 mt-0.5">
+              {new Date().toLocaleDateString(isSw ? 'sw-TZ' : 'en-US', {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+              })}
+            </div>
+          </div>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={openCreateExam}
+              disabled={classes.length === 0}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-4 rounded-xl bg-white text-[#4B39A8] text-xs sm:text-sm font-extrabold hover:bg-[#F5F3FF] disabled:opacity-50 cursor-pointer shrink-0 shadow-sm"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{pt.createExam}</span>
+            </button>
+          )}
+        </div>
+        {/* Smooth layered wave matching MRS banner */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 1200 100"
+          preserveAspectRatio="none"
+          className="absolute bottom-0 left-0 w-full h-9 opacity-35"
+        >
+          <path d="M0,40 C300,95 600,0 900,55 C1050,80 1150,45 1200,30 L1200,100 L0,100 Z" fill="#FFFFFF" />
+        </svg>
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 1200 80"
+          preserveAspectRatio="none"
+          className="absolute -bottom-px left-0 w-full h-6"
+        >
+          <path d="M0,35 C280,85 560,-10 880,45 C1040,70 1140,40 1200,25 L1200,80 L0,80 Z" fill="#FDF7DA" />
+        </svg>
+      </div>
+
+      {/* Heading */}
+      <div className="space-y-1">
+        <h2 className="text-xl sm:text-2xl font-extrabold text-[#4A4637]">
+          {isSw ? 'Manage Student Results' : 'Manage Student Results'}
+        </h2>
+        <div className="text-center pt-1">
+          <div className="text-base sm:text-lg font-extrabold uppercase tracking-[0.06em] text-[#43339B]">
+            RESULT ENTRY PANEL
+          </div>
+          <p className="text-xs sm:text-sm text-[#4A4575] mt-0.5">
             {isSw
-              ? 'Chagua mwaka, darasa, mkondo na mtihani — kisha pakia Excel au bonyeza Edit kwa kila somo.'
-              : 'Select year, class, stream and exam — then upload Excel or click Edit per subject.'}
+              ? 'Chagua darasa na mtihani, kisha pakia Excel au bonyeza Edit kwa kila somo.'
+              : 'Select class and exam, then choose a subject to edit scores.'}
           </p>
         </div>
-        {isAdmin && (
-          <button
-            type="button"
-            onClick={openCreateExam}
-            disabled={classes.length === 0}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 rounded-lg bg-[#0F4C5C] text-white text-sm font-semibold hover:bg-[#0B3A46] disabled:opacity-50 cursor-pointer shrink-0"
-          >
-            <Plus className="w-4 h-4" />
-            <span>{pt.createExam}</span>
-          </button>
-        )}
       </div>
 
       {exams.length === 0 ? (
-        <div className="bg-white border border-[#C7D4D8] rounded-xl py-14 px-6 text-center">
-          <div className="w-12 h-12 rounded-xl bg-[#E7EFF1] text-[#0F4C5C] flex items-center justify-center mx-auto mb-3">
+        <div className="bg-white border border-[#B8DFEE] rounded-2xl py-14 px-6 text-center shadow-sm">
+          <div className="w-12 h-12 rounded-xl bg-[#E3F5FC] text-[#6C5CE7] flex items-center justify-center mx-auto mb-3">
             <FileSpreadsheet className="w-6 h-6" />
           </div>
-          <h3 className="text-base font-semibold text-[#142024]">{pt.noExamsTitle}</h3>
+          <h3 className="text-base font-bold text-[#43339B]">{pt.noExamsTitle}</h3>
           <p className="text-sm text-[#526369] mt-1">{pt.noExamsDesc}</p>
         </div>
       ) : (
         <>
           {/* 4-Step Cascaded MRS Filter Panel (Year -> Class -> Stream -> Exam) */}
-          <section className="bg-white border border-[#C7D4D8] rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
+          <section className="space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <div>
-                <label className="block text-[11px] font-semibold text-[#526369] mb-1">
-                  {isSw ? 'Mwaka' : 'Year'}
-                </label>
-                <select
-                  value={selectedYear}
-                  onChange={(e) => setSelectedYear(Number(e.target.value))}
-                  className="w-full min-h-[42px] px-3 rounded-lg border border-[#C7D4D8] bg-white text-sm font-semibold"
-                >
-                  {availableYears.map((y) => (
-                    <option key={y} value={y}>
-                      {y}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-[#526369] mb-1">
-                  {isSw ? 'Chagua Darasa' : 'Select Class'}
-                </label>
-                <select
-                  value={selectedBaseClass}
-                  onChange={(e) => {
-                    setSelectedBaseClass(e.target.value);
-                    setSelectedStream('ALL');
-                  }}
-                  className="w-full min-h-[42px] px-3 rounded-lg border border-[#C7D4D8] bg-white text-sm font-semibold"
-                >
-                  {baseClassOptions.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-[#526369] mb-1">
-                  {isSw ? 'Mkondo (Stream)' : 'Stream'}
-                </label>
-                <select
-                  value={selectedStream}
-                  onChange={(e) => setSelectedStream(e.target.value)}
-                  className="w-full min-h-[42px] px-3 rounded-lg border border-[#C7D4D8] bg-white text-sm font-semibold"
-                >
-                  <option value="ALL">{isSw ? 'Mikondo Yote (All Streams)' : 'All Streams'}</option>
-                  {streamOptions.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-[#526369] mb-1">
-                  {isSw ? 'Chagua Mtihani' : 'Select Exam'}
-                </label>
-                <select
-                  value={selectedExamId}
-                  onChange={(e) => setSelectedExamId(e.target.value)}
-                  className="w-full min-h-[42px] px-3 rounded-lg border-2 border-[#6366F1] bg-white text-sm font-bold text-[#1E1B4B]"
-                >
-                  {filteredExams.map((ex) => (
-                    <option key={ex.id} value={ex.id}>
-                      {ex.title} {streamOptions.length > 1 && selectedStream === 'ALL' ? `— ${ex.className}` : ''}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <select
+                value={selectedYear}
+                onChange={(e) => setSelectedYear(Number(e.target.value))}
+                aria-label={isSw ? 'Mwaka' : 'Year'}
+                className="w-full min-h-[44px] px-3.5 rounded-lg border border-[#E5DEC3] bg-[#FAF6E8] text-sm font-semibold text-[#5C5642]"
+              >
+                {availableYears.map((y) => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={selectedBaseClass}
+                onChange={(e) => {
+                  setSelectedBaseClass(e.target.value);
+                  setSelectedStream('ALL');
+                }}
+                aria-label={isSw ? 'Chagua Darasa' : 'Select Class'}
+                className="w-full min-h-[44px] px-3.5 rounded-lg border border-[#D8CFEB] bg-white text-sm font-bold text-[#43339B]"
+              >
+                {baseClassOptions.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={selectedStream}
+                onChange={(e) => setSelectedStream(e.target.value)}
+                aria-label={isSw ? 'Mkondo' : 'Stream'}
+                className="w-full min-h-[44px] px-3.5 rounded-lg border border-[#E5DEC3] bg-[#FAF6E8] text-sm font-semibold text-[#5C5642]"
+              >
+                <option value="ALL">All Streams</option>
+                {streamOptions.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={selectedExamId}
+                onChange={(e) => setSelectedExamId(e.target.value)}
+                aria-label={isSw ? 'Chagua Mtihani' : 'Select Exam'}
+                className="w-full min-h-[44px] px-3.5 rounded-lg border-2 border-[#7567E8] bg-white text-sm font-bold text-[#43339B] uppercase"
+              >
+                {filteredExams.map((ex) => (
+                  <option key={ex.id} value={ex.id}>
+                    {ex.title} {streamOptions.length > 1 && selectedStream === 'ALL' ? `— ${ex.className}` : ''}
+                  </option>
+                ))}
+              </select>
             </div>
 
             {selectedExam && (
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#E7EFF1]">
-                <div className="flex flex-wrap items-center gap-2 text-xs text-[#526369]">
-                  <span className="font-semibold text-[#142024]">{selectedExam.className}</span>
+              <div className="flex flex-wrap items-center justify-between gap-2.5 bg-white/80 border border-[#E5DEC3] rounded-xl px-3.5 py-2.5">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-[#4A4637]">
+                  <span className="font-bold text-[#43339B]">{selectedExam.className}</span>
                   <span>·</span>
                   <span>{t.levels[selectedExam.schoolLevel]}</span>
                   <span>·</span>
@@ -845,8 +874,8 @@ export const ExamsPage: React.FC = () => {
                   <span
                     className={`font-bold px-2 py-0.5 rounded ${
                       selectedExam.status === 'PUBLISHED'
-                        ? 'bg-[#CBE7F0] text-[#0F4C5C]'
-                        : 'bg-[#FDE7C6] text-[#B87014]'
+                        ? 'bg-[#B8E6FA] text-[#1E3A5F]'
+                        : 'bg-[#FAD02C]/45 text-[#664D03]'
                     }`}
                   >
                     {pt.statuses[selectedExam.status]}
@@ -859,7 +888,7 @@ export const ExamsPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={handleTogglePublish}
-                        className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg border border-[#C7D4D8] bg-white text-xs font-semibold text-[#0F4C5C] hover:bg-[#CBE7F0]/40 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-lg border border-[#D4CCF5] bg-white text-xs font-bold text-[#43339B] hover:bg-[#F3F0FF] cursor-pointer"
                       >
                         {selectedExam.status === 'PUBLISHED' ? (
                           <>
@@ -876,7 +905,7 @@ export const ExamsPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => openEditExam(selectedExam)}
-                        className="min-w-[36px] min-h-[36px] rounded-lg border border-[#C7D4D8] bg-white inline-flex items-center justify-center text-[#0F4C5C] hover:bg-[#CBE7F0]/40 cursor-pointer"
+                        className="min-w-[34px] min-h-[34px] rounded-lg border border-[#D4CCF5] bg-white inline-flex items-center justify-center text-[#6C5CE7] hover:bg-[#F3F0FF] cursor-pointer"
                         aria-label={pt.editExam}
                       >
                         <Pencil className="w-4 h-4" />
@@ -884,7 +913,7 @@ export const ExamsPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setDeleteTarget(selectedExam)}
-                        className="min-w-[36px] min-h-[36px] rounded-lg border border-[#C7D4D8] bg-white inline-flex items-center justify-center text-[#9E2A2B] hover:bg-[#FCDAD9]/60 cursor-pointer"
+                        className="min-w-[34px] min-h-[34px] rounded-lg border border-[#FECACA] bg-white inline-flex items-center justify-center text-[#B91C1C] hover:bg-[#FEF2F2] cursor-pointer"
                         aria-label={t.common.delete}
                       >
                         <Trash2 className="w-4 h-4" />
@@ -899,59 +928,59 @@ export const ExamsPage: React.FC = () => {
           {selectedExam && (
             <>
               {/* View Switcher: Entry Progress (MRS Default) vs All Subjects Grid */}
-              <div className="inline-flex items-center p-1 rounded-xl bg-[#E2E8F0] w-fit">
-                <button
-                  type="button"
-                  onClick={() => setEntryTab('progress')}
-                  className={`min-h-[36px] px-4 rounded-lg text-xs sm:text-sm font-semibold cursor-pointer ${
-                    entryTab === 'progress'
-                      ? 'bg-white text-[#1E1B4B] shadow-sm'
-                      : 'text-[#475569] hover:text-[#1E1B4B]'
-                  }`}
-                >
-                  {isSw ? 'Maendeleo ya Uingizaji (Entry Progress)' : 'Entry Progress'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEntryTab('grid')}
-                  className={`min-h-[36px] px-4 rounded-lg text-xs sm:text-sm font-semibold cursor-pointer ${
-                    entryTab === 'grid'
-                      ? 'bg-white text-[#1E1B4B] shadow-sm'
-                      : 'text-[#475569] hover:text-[#1E1B4B]'
-                  }`}
-                >
-                  {isSw ? 'Jedwali la Masomo Yote' : 'All Subjects Grid'}
-                </button>
+              <div className="flex justify-center">
+                <div className="inline-flex items-center p-1 rounded-xl bg-[#EAE2C4] w-fit">
+                  <button
+                    type="button"
+                    onClick={() => setEntryTab('progress')}
+                    className={`min-h-[36px] px-4 rounded-lg text-xs sm:text-sm font-bold cursor-pointer ${
+                      entryTab === 'progress'
+                        ? 'bg-[#6C5CE7] text-white shadow-sm'
+                        : 'text-[#4A4637] hover:text-[#43339B]'
+                    }`}
+                  >
+                    {isSw ? 'Maendeleo (Entry Progress)' : 'Entry Progress'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEntryTab('grid')}
+                    className={`min-h-[36px] px-4 rounded-lg text-xs sm:text-sm font-bold cursor-pointer ${
+                      entryTab === 'grid'
+                        ? 'bg-[#6C5CE7] text-white shadow-sm'
+                        : 'text-[#4A4637] hover:text-[#43339B]'
+                    }`}
+                  >
+                    {isSw ? 'Jedwali la Masomo Yote' : 'All Subjects Grid'}
+                  </button>
+                </div>
               </div>
 
               {/* TAB 1: EXACT MRS ENTRY PROGRESS + EXCEL UPLOAD */}
               {entryTab === 'progress' && (
                 <div className="space-y-5">
                   <div className="text-center">
-                    <h3 className="text-xs font-extrabold uppercase tracking-[0.18em] text-[#475569]">
+                    <h3 className="text-xs font-extrabold uppercase tracking-[0.18em] text-[#5B6472]">
                       ENTRY PROGRESS
                     </h3>
                   </div>
 
-                  {/* Dashed MRS Excel Upload Box */}
-                  <section className="rounded-2xl border-2 border-dashed border-[#A5B4FC] bg-[#F8FAFF] p-4 sm:p-5 space-y-3">
+                  {/* Dashed MRS Excel Upload Box (Exact #8E85EC dashed border on warm cream!) */}
+                  <section className="rounded-2xl border-2 border-dashed border-[#A8A0EC] bg-[#FCF9E8] p-4 sm:p-5 space-y-3">
                     <button
                       type="button"
                       onClick={() => setInstructionsOpen((v) => !v)}
-                      className="w-full flex items-center justify-between gap-3 text-left text-[#4F46E5] font-bold text-xs sm:text-sm cursor-pointer"
+                      className="w-full flex items-center justify-between gap-3 text-center text-[#6C5CE7] font-extrabold text-xs sm:text-sm cursor-pointer"
                     >
-                      <span className="flex items-center gap-2">
-                        <Info className="w-4 h-4 shrink-0" />
-                        <span>
-                          {isSw
-                            ? 'EXCEL UPLOAD INSTRUCTIONS (TAFADHALI SOMA)'
-                            : 'EXCEL UPLOAD INSTRUCTIONS (PLEASE READ)'}
-                        </span>
+                      <Info className="w-5 h-5 shrink-0 text-[#6C5CE7]" />
+                      <span className="flex-1 uppercase tracking-wide">
+                        {isSw
+                          ? 'EXCEL UPLOAD INSTRUCTIONS (PLEASE READ)'
+                          : 'EXCEL UPLOAD INSTRUCTIONS (PLEASE READ)'}
                       </span>
                       {instructionsOpen ? (
-                        <ChevronUp className="w-4 h-4 shrink-0" />
+                        <ChevronUp className="w-4 h-4 shrink-0 text-[#334155]" />
                       ) : (
-                        <ChevronDown className="w-4 h-4 shrink-0" />
+                        <ChevronDown className="w-4 h-4 shrink-0 text-[#334155]" />
                       )}
                     </button>
 
@@ -969,19 +998,9 @@ export const ExamsPage: React.FC = () => {
                         </p>
                         <p>
                           {isSw
-                            ? '3. Acha seli tupu kwa mwanafunzi asiyefanya somo hilo. Unaweza pia kupakia faili yenye somo moja tu au masomo yote.'
+                            ? '3. Acha seli tupu kwa mwanafunzi asiyefanya somo hilo. Unaweza kupakia faili yenye somo moja au masomo yote.'
                             : '3. Leave cells blank if a student did not sit that subject. You can upload one subject or all subjects.'}
                         </p>
-                        <button
-                          type="button"
-                          onClick={handleDownloadTemplate}
-                          className="mt-2 inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-lg border border-[#4F46E5] bg-[#EEF2FF] text-[#3730A3] font-semibold cursor-pointer hover:bg-[#E0E7FF]"
-                        >
-                          <Download className="w-3.5 h-3.5" />
-                          <span>
-                            {isSw ? 'Pakua Kiolezo cha Excel (.xlsx)' : 'Download Excel Template (.xlsx)'}
-                          </span>
-                        </button>
                       </div>
                     )}
 
@@ -993,74 +1012,69 @@ export const ExamsPage: React.FC = () => {
                       className="hidden"
                     />
 
-                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5">
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 pt-1">
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
                         disabled={examStudents.length === 0}
-                        className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-xl bg-white border border-[#CBD5E1] shadow-sm text-sm font-bold text-[#142024] hover:border-[#4F46E5] hover:text-[#4F46E5] cursor-pointer disabled:opacity-50"
+                        className="inline-flex items-center justify-center gap-2 min-h-[46px] px-6 rounded-xl bg-white border border-[#E5E7EB] shadow-md text-sm font-extrabold text-[#142024] hover:border-[#6C5CE7] hover:text-[#6C5CE7] cursor-pointer disabled:opacity-50"
                       >
                         <Upload className="w-4 h-4" />
-                        <span>
-                          {isSw
-                            ? 'Upload Excel (All Subjects)'
-                            : 'Upload Excel (All Subjects)'}
-                        </span>
+                        <span>Upload Excel (All Subjects)</span>
                       </button>
                       <button
                         type="button"
                         onClick={handleDownloadTemplate}
                         disabled={examStudents.length === 0}
-                        className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-xl bg-[#EEF2FF] border border-[#C7D2FE] text-xs sm:text-sm font-semibold text-[#3730A3] hover:bg-[#E0E7FF] cursor-pointer disabled:opacity-50"
+                        className="inline-flex items-center justify-center gap-2 min-h-[46px] px-4 rounded-xl bg-[#EAE6FD] border border-[#C7BDF8] text-xs sm:text-sm font-bold text-[#43339B] hover:bg-[#DDD6FC] cursor-pointer disabled:opacity-50"
                       >
                         <Download className="w-4 h-4" />
-                        <span>{isSw ? 'Kiolezo (.xlsx)' : 'Template (.xlsx)'}</span>
+                        <span>{isSw ? 'Pakua Kiolezo (.xlsx)' : 'Template (.xlsx)'}</span>
                       </button>
                     </div>
                   </section>
 
-                  {/* FILLED / IN-PROGRESS SUBJECTS TABLE (Exact MRS Screenshot 1 layout!) */}
+                  {/* FILLED / IN-PROGRESS SUBJECTS TABLE (Exact MRS Screenshot 1 colors!) */}
                   <section className="space-y-3">
-                    <h4 className="text-center text-sm font-extrabold uppercase tracking-wider text-[#312E81]">
+                    <h4 className="text-center text-sm sm:text-base font-extrabold uppercase tracking-wider text-[#43339B]">
                       FILLED / IN-PROGRESS SUBJECTS
                     </h4>
 
                     {examStudents.length === 0 ? (
-                      <div className="bg-white border border-[#C7D4D8] rounded-xl py-10 text-center text-sm text-[#526369]">
+                      <div className="bg-white border border-[#B8DFEE] rounded-xl py-10 text-center text-sm text-[#526369]">
                         {pt.noStudentsWarning}
                       </div>
                     ) : (
-                      <div className="bg-white border border-[#BAE6FD] rounded-2xl overflow-hidden shadow-sm">
+                      <div className="bg-white border border-[#B8DFEE] rounded-md overflow-hidden shadow-sm">
                         <table className="w-full text-left border-collapse">
                           <thead>
-                            <tr className="bg-[#BAE6FD] text-[#1E3A8A] text-xs font-extrabold uppercase tracking-wider">
-                              <th className="py-3 px-4">SUBJECT</th>
-                              <th className="py-3 px-4 text-center">STATUS</th>
-                              <th className="py-3 px-4 text-right w-28">ACTION</th>
+                            <tr className="bg-[#B8E6FA] text-[#4C5C68] text-xs sm:text-sm font-bold uppercase tracking-wider border-b border-[#9DD5EE]">
+                              <th className="py-3 px-4 border-r border-[#9DD5EE]">SUBJECT</th>
+                              <th className="py-3 px-4 text-center border-r border-[#9DD5EE]">STATUS</th>
+                              <th className="py-3 px-4 text-center w-28">ACTION</th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-[#E0F2FE]">
-                            {subjectProgressRows.map((row) => (
-                              <tr key={row.code} className="hover:bg-[#F0F9FF]/60">
-                                <td className="py-3 px-4">
-                                  <div className="text-xs sm:text-sm font-extrabold text-[#1E1B4B] uppercase">
+                          <tbody>
+                            {subjectProgressRows.map((row, idx) => (
+                              <tr
+                                key={row.code}
+                                className={`border-b border-[#CDEAF7] ${
+                                  idx % 2 === 1 ? 'bg-[#E3F5FC]' : 'bg-white'
+                                }`}
+                              >
+                                <td className="py-3 px-4 border-r border-[#CDEAF7]">
+                                  <div className="text-xs sm:text-sm font-bold text-[#31247A] uppercase">
                                     {row.name}
                                   </div>
-                                  <div className="text-[11px] font-mono text-[#64748B] tabular-nums">
+                                  <div className="text-[10.5px] font-mono text-[#64748B] tabular-nums">
                                     {row.code} · {row.filled}/{row.total}
                                   </div>
                                 </td>
-                                <td className="py-3 px-4">
+                                <td className="py-3 px-4 border-r border-[#CDEAF7]">
                                   <div className="flex items-center gap-2.5">
-                                    <div className="flex-1 h-2.5 rounded-full bg-[#E2E8F0] overflow-hidden min-w-[70px]">
+                                    <div className="flex-1 h-2 rounded-full bg-[#ECEFF3] overflow-hidden min-w-[70px]">
                                       <div
-                                        className={`h-full rounded-full transition-all ${
-                                          row.pct === 100
-                                            ? 'bg-[#16A34A]'
-                                            : row.pct > 0
-                                              ? 'bg-[#6366F1]'
-                                              : 'bg-[#CBD5E1]'
-                                        }`}
+                                        className="h-full rounded-full bg-[#6C5CE7] transition-all"
                                         style={{ width: `${row.pct}%` }}
                                       />
                                     </div>
@@ -1069,11 +1083,11 @@ export const ExamsPage: React.FC = () => {
                                     </span>
                                   </div>
                                 </td>
-                                <td className="py-3 px-4 text-right">
+                                <td className="py-2.5 px-3 text-center">
                                   <button
                                     type="button"
                                     onClick={() => openSubjectEditor(row.code)}
-                                    className="inline-flex items-center justify-center gap-1.5 min-h-[34px] px-3.5 rounded-lg bg-[#6366F1] hover:bg-[#4F46E5] text-white text-xs font-bold cursor-pointer shadow-sm"
+                                    className="inline-flex items-center justify-center gap-1.5 min-h-[34px] px-3.5 rounded bg-[#6C5CE7] hover:bg-[#5A4AD1] text-white text-xs font-bold cursor-pointer shadow-sm"
                                   >
                                     <Pencil className="w-3.5 h-3.5" />
                                     <span>Edit</span>
@@ -1089,12 +1103,12 @@ export const ExamsPage: React.FC = () => {
                 </div>
               )}
 
-              {/* TAB 2: POWER-USER ALL-SUBJECTS KEYBOARD GRID (Now supports decimals!) */}
+              {/* TAB 2: POWER-USER ALL-SUBJECTS KEYBOARD GRID */}
               {entryTab === 'grid' && (
                 <div className="space-y-4">
-                  <div className="bg-white border border-[#C7D4D8] rounded-xl p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                  <div className="bg-white border border-[#B8DFEE] rounded-xl p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                     <div>
-                      <div className="text-xs font-semibold text-[#142024]">
+                      <div className="text-xs font-bold text-[#43339B]">
                         {pt.selectSubjectsTitle}
                       </div>
                       <div className="text-[11px] text-[#526369] mt-0.5 mb-2.5">
@@ -1113,8 +1127,8 @@ export const ExamsPage: React.FC = () => {
                               onClick={() => toggleSubjectCode(code)}
                               className={`min-h-[32px] px-2.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
                                 active
-                                  ? 'bg-[#0F4C5C] border-[#0F4C5C] text-white'
-                                  : 'bg-[#F5F8F9] border-[#C7D4D8] text-[#142024] hover:bg-[#CBE7F0]/40'
+                                  ? 'bg-[#6C5CE7] border-[#6C5CE7] text-white'
+                                  : 'bg-[#FAF6E8] border-[#E5DEC3] text-[#43339B] hover:bg-[#EAE6FD]'
                               }`}
                             >
                               <span className="font-mono">{code}</span> · {sub.name}
@@ -1127,14 +1141,14 @@ export const ExamsPage: React.FC = () => {
                       type="button"
                       onClick={handleSaveResults}
                       disabled={savingResults || examStudents.length === 0 || selectedSubjectCodes.length === 0}
-                      className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-lg bg-[#0F4C5C] text-white text-xs sm:text-sm font-semibold hover:bg-[#0B3A46] disabled:opacity-50 cursor-pointer shrink-0"
+                      className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-lg bg-[#6C5CE7] text-white text-xs sm:text-sm font-bold hover:bg-[#5A4AD1] disabled:opacity-50 cursor-pointer shrink-0"
                     >
                       <Save className="w-4 h-4" />
                       <span>{savingResults ? '...' : pt.saveResultsBtn}</span>
                     </button>
                   </div>
 
-                  <div className="bg-white border border-[#C7D4D8] rounded-xl overflow-hidden">
+                  <div className="bg-white border border-[#B8DFEE] rounded-md overflow-hidden">
                     {examStudents.length === 0 ? (
                       <div className="py-10 text-center text-sm text-[#526369]">
                         {pt.noStudentsWarning}
@@ -1143,28 +1157,37 @@ export const ExamsPage: React.FC = () => {
                       <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse text-xs">
                           <thead>
-                            <tr className="bg-[#E7EFF1] border-b border-[#C7D4D8] text-[#526369] font-semibold">
-                              <th className="py-2.5 pl-3 pr-2 sticky left-0 bg-[#E7EFF1] z-10 min-w-[160px]">
+                            <tr className="bg-[#B8E6FA] border-b border-[#9DD5EE] text-[#4C5C68] font-bold">
+                              <th className="py-2.5 pl-3 pr-2 sticky left-0 bg-[#B8E6FA] z-10 min-w-[160px] border-r border-[#9DD5EE]">
                                 {pt.studentHeader}
                               </th>
                               {selectedSubjectCodes.map((code) => (
-                                <th key={code} className="py-2.5 px-1.5 text-center font-mono min-w-[70px]">
+                                <th key={code} className="py-2.5 px-1.5 text-center font-mono min-w-[70px] border-r border-[#9DD5EE]">
                                   {code}
                                 </th>
                               ))}
-                              <th className="py-2.5 px-2 text-right whitespace-nowrap">{pt.totalHeader}</th>
-                              <th className="py-2.5 px-2 text-right whitespace-nowrap">{pt.avgHeader}</th>
-                              <th className="py-2.5 px-2 text-center whitespace-nowrap">{pt.gradeHeader}</th>
-                              <th className="py-2.5 px-2 text-center whitespace-nowrap">{pt.ptsHeader}</th>
-                              <th className="py-2.5 px-2 text-center whitespace-nowrap">{pt.divHeader}</th>
+                              <th className="py-2.5 px-2 text-right whitespace-nowrap border-r border-[#9DD5EE]">{pt.totalHeader}</th>
+                              <th className="py-2.5 px-2 text-right whitespace-nowrap border-r border-[#9DD5EE]">{pt.avgHeader}</th>
+                              <th className="py-2.5 px-2 text-center whitespace-nowrap border-r border-[#9DD5EE]">{pt.gradeHeader}</th>
+                              <th className="py-2.5 px-2 text-center whitespace-nowrap border-r border-[#9DD5EE]">{pt.ptsHeader}</th>
+                              <th className="py-2.5 px-2 text-center whitespace-nowrap border-r border-[#9DD5EE]">{pt.divHeader}</th>
                               <th className="py-2.5 px-2 text-center whitespace-nowrap">{pt.posHeader}</th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-[#E7EFF1]">
+                          <tbody>
                             {computedRows.map((row, rowIdx) => (
-                              <tr key={row.student.id} className="hover:bg-[#F5F8F9]">
-                                <td className="py-2 pl-3 pr-2 sticky left-0 bg-white z-10 border-r border-[#E7EFF1]">
-                                  <div className="font-medium text-[#142024] truncate max-w-[170px]">
+                              <tr
+                                key={row.student.id}
+                                className={`border-b border-[#CDEAF7] ${
+                                  rowIdx % 2 === 1 ? 'bg-[#E3F5FC]' : 'bg-white'
+                                }`}
+                              >
+                                <td
+                                  className={`py-2 pl-3 pr-2 sticky left-0 z-10 border-r border-[#CDEAF7] ${
+                                    rowIdx % 2 === 1 ? 'bg-[#E3F5FC]' : 'bg-white'
+                                  }`}
+                                >
+                                  <div className="font-bold text-[#31247A] truncate max-w-[170px]">
                                     {row.student.fullName}
                                   </div>
                                   <div className="text-[10px] text-[#526369] font-mono">
@@ -1172,7 +1195,7 @@ export const ExamsPage: React.FC = () => {
                                   </div>
                                 </td>
                                 {selectedSubjectCodes.map((code, colIdx) => (
-                                  <td key={code} className="py-1.5 px-1 text-center">
+                                  <td key={code} className="py-1.5 px-1 text-center border-r border-[#CDEAF7]">
                                     <input
                                       id={`mark-cell-${rowIdx}-${colIdx}`}
                                       type="text"
@@ -1183,17 +1206,17 @@ export const ExamsPage: React.FC = () => {
                                       }
                                       onKeyDown={(e) => handleGridKeyDown(e, rowIdx, colIdx)}
                                       placeholder="—"
-                                      className="w-16 h-9 text-center rounded border border-[#C7D4D8] bg-white font-mono text-xs tabular-nums focus:border-[#0F4C5C] focus:ring-1 focus:ring-[#0F4C5C]"
+                                      className="w-16 h-9 text-center rounded border border-[#A5D3E8] bg-white font-mono text-xs tabular-nums focus:border-[#6C5CE7] focus:ring-1 focus:ring-[#6C5CE7]"
                                     />
                                   </td>
                                 ))}
-                                <td className="py-2 px-2 text-right font-mono font-semibold tabular-nums">
+                                <td className="py-2 px-2 text-right font-mono font-semibold tabular-nums border-r border-[#CDEAF7]">
                                   {row.hasScores ? formatScore(row.exactTotal) : '—'}
                                 </td>
-                                <td className="py-2 px-2 text-right font-mono font-semibold tabular-nums">
+                                <td className="py-2 px-2 text-right font-mono font-semibold tabular-nums border-r border-[#CDEAF7]">
                                   {row.hasScores ? row.average.toFixed(2) : '—'}
                                 </td>
-                                <td className="py-2 px-2 text-center">
+                                <td className="py-2 px-2 text-center border-r border-[#CDEAF7]">
                                   {row.hasScores ? (
                                     <span
                                       className={`inline-block min-w-[24px] px-1.5 py-0.5 rounded font-mono font-bold ${gradeColorClass(
@@ -1206,10 +1229,10 @@ export const ExamsPage: React.FC = () => {
                                     '—'
                                   )}
                                 </td>
-                                <td className="py-2 px-2 text-center font-mono tabular-nums">
+                                <td className="py-2 px-2 text-center font-mono tabular-nums border-r border-[#CDEAF7]">
                                   {row.hasScores ? row.points : '—'}
                                 </td>
-                                <td className="py-2 px-2 text-center whitespace-nowrap">
+                                <td className="py-2 px-2 text-center whitespace-nowrap border-r border-[#CDEAF7]">
                                   {row.hasScores ? (
                                     <span
                                       className={`inline-block px-2 py-0.5 rounded font-semibold ${divisionColorClass(

@@ -28,6 +28,7 @@ export interface Translations {
     timetable: string;
     exams: string;
     results: string;
+    resultsAnalysis: string;
     reportCards: string;
     certificates: string;
     examTimetable: string;
@@ -345,8 +346,9 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       settings: 'Mipangilio',
       attendance: 'Mahudhurio',
       timetable: 'Ratiba ya Vipindi',
-      exams: 'Mitihani',
-      results: 'Matokeo',
+      exams: 'Enter Results',
+      results: 'School Results',
+      resultsAnalysis: 'School Results Analysis',
       reportCards: 'Ripoti za Wanafunzi',
       certificates: 'CERTIFICATE AWARDS',
       examTimetable: 'EXAM TIMETABLE GENERATOR',
@@ -747,8 +749,9 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       settings: 'Settings',
       attendance: 'Attendance',
       timetable: 'Timetable',
-      exams: 'Exams',
-      results: 'Results',
+      exams: 'Enter Results',
+      results: 'School Results',
+      resultsAnalysis: 'School Results Analysis',
       reportCards: 'Report Cards',
       certificates: 'CERTIFICATE AWARDS',
       examTimetable: 'EXAM TIMETABLE GENERATOR',

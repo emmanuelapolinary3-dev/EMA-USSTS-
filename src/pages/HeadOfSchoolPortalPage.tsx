@@ -140,6 +140,7 @@ export const HeadOfSchoolPortalPage: React.FC<HeadOfSchoolPortalPageProps> = ({ 
     { route: 'budget-letters', label: t.nav.budgetLetters },
     { route: 'duty-letters', label: t.nav.dutyLetters },
     { route: 'results', label: t.nav.results },
+    { route: 'results-analysis', label: t.nav.resultsAnalysis },
     { route: 'parent-sms', label: t.nav.parentSms },
     { route: 'settings', label: t.nav.settings },
   ];
